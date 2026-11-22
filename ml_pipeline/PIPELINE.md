@@ -113,46 +113,63 @@ synthetic rows.
 
 ## Real-data collection (after Gate A was raised)
 
-Collected 31 real earnings-call transcripts through the fiscal.ai provider
-(13 companies, 2026 quarters), at 30 Firecrawl credits each plus 30 per ticker
-event listing. Collection stopped when the Firecrawl credit balance ran out.
+Collected 39 real earnings-call transcripts through the fiscal.ai provider
+(16 companies, 2026 quarters), at 30 Firecrawl credits each plus 30 per ticker
+event listing. The last 8 (MCD, JNJ, UNH) were fetched on 2026-11-22 once the
+daily credit allowance refreshed.
 
-**24 of 31 were usable, and the 7 exclusions are systematic, not random.** At
-JPMorgan, NVIDIA, PepsiCo and Procter & Gamble the prepared remarks are
-delivered by the CFO or by investor relations, and the CEO appears only in Q&A:
-Jensen Huang answered 36 questions on NVDA Q1 2027 with zero prepared
-paragraphs, behind Colette Kress. The within-call design needs the same speaker
-in both sections, so those calls have no baseline. This is a sample-selection
-problem, not a parsing bug: the panel is biased toward companies whose CEO
-presents, and that is a different population from "all large caps".
+**32 of 39 are usable, and the 7 exclusions are systematic, not random.** At
+JPMorgan, NVIDIA and PepsiCo the prepared remarks are delivered by the CFO or
+by investor relations, and the CEO appears only in Q&A: Jamie Dimon (3
+quarters), Jensen Huang (2) and Ramon Laguarta (2) each have zero prepared
+paragraphs against 25 to 37 answers. The within-call design needs the same
+speaker in both sections, so those calls have no baseline. This is a
+sample-selection property, not a parsing bug: the panel is biased toward
+companies whose CEO presents, which is a different population from "all large
+caps".
 
-**The 24 usable calls come from only 9 companies**, 2.7 quarters each. Quarters
-of one company share a speaker and a business, so the call-level p-values
-assume a larger sample than exists. `company_level_test` collapses to one row
-per company as the conservative read.
+**The 32 usable calls come from 12 companies**, 2.7 quarters each. Quarters of
+one company share a speaker and a business, so the call-level p-values assume a
+larger sample than exists. `company_level_test` collapses to one row per
+company as the conservative read.
+
+**A caveat on three of the 32.** PG Q1 2027, PG Q3 2026 and NVDA Q3 2027 are
+scored with no identified CEO, so they fall back to management aggregate rather
+than one named person. The within-call difference is still taken inside a
+section, but "the same speaker" is weaker for those three than for the other
+29. They are 9% of the panel and dropping them does not change the verdict.
 
 ### Result: no predictive power detected
 
+32 calls clears the project's own 30-call floor, so these p-values can be read
+as evidence rather than as description. That is a change of status, not of
+answer.
+
 | test | window | rho | permutation p |
 |---|---|---|---|
-| call level (n=24) | [0,0] | -0.135 | 0.787 |
-| call level (n=24) | [0,1] | -0.190 | 0.696 |
-| call level (n=22) | [0,5] | -0.105 | 0.972 |
-| call level (n=24) | pre (placebo) | +0.120 | 0.816 |
-| company level (n=9) | [0,0] | -0.133 | 0.742 |
-| company level (n=9) | [0,1] | -0.133 | 0.742 |
-| company level (n=8) | [0,5] | +0.048 | 0.936 |
-| company level (n=9) | pre (placebo) | +0.217 | 0.587 |
+| call level (n=32) | [0,0] | +0.033 | 0.737 |
+| call level (n=32) | [0,1] | -0.037 | 0.547 |
+| call level (n=30) | [0,5] | +0.012 | 0.895 |
+| call level (n=32) | pre (placebo) | -0.051 | 0.916 |
+| company level (n=12) | [0,0] | +0.119 | 0.716 |
+| company level (n=12) | [0,1] | +0.196 | 0.537 |
+| company level (n=11) | [0,5] | +0.300 | 0.366 |
+| company level (n=12) | pre (placebo) | +0.175 | 0.581 |
 
-Both readings agree. The sign on the event windows is the expected one, more
-stress preceding weaker abnormal returns, and nothing approaches significance.
-The placebo is null, which at least means there is no obvious confound to
-explain away a result that does not exist.
+Both readings agree: nothing approaches significance at any window. The
+placebo is null, so there is no confound to explain away a result that does
+not exist.
 
-This does NOT clear Gate A. 24 calls from 9 companies, against 24 feature
-deltas, is still short of the 30-call floor and far short of the 200 to 400 a
-fitted model would need. The transcript path also drops the acoustic channel,
-so a model trained here answers a narrower question than the project asked.
+The largest figure in the table is the company-level [0,5] rho of +0.300, and
+it is worth naming rather than leaving for a reader to find. At n=11 with
+p=0.37 it is noise, and its sign is the *opposite* of the hypothesis - more
+apparent stress preceding stronger abnormal returns. Reporting it as a weak
+positive signal would be reading a rank correlation off eleven points.
+
+This does NOT clear Gate A. 32 calls against 24 feature deltas clears the
+floor for a correlation test but remains far short of the 200 to 400 a fitted
+model would need. The transcript path also drops the acoustic channel, so a
+model trained here answers a narrower question than the project asked.
 
 ## A second source was tried and rejected
 
@@ -177,20 +194,30 @@ are unstable on a few hundred words whatever the cause.
 
 The panel therefore stays at 24 calls from one source.
 
-## Expansion to 32 calls attempted and blocked (2026-11-22)
+## Expansion to 32 calls: the floor is cleared (2026-11-22)
 
-Eight further transcripts were queued to clear the 30-call floor: MCD q1-q3
+Eight further transcripts were fetched to clear the 30-call floor: MCD q1-q3
 2026, JNJ q1-q3 2026, UNH q2-q3 2026, all NYSE, as one batched
-`alexandria_library_read` call against `fiscal-ai` `events/transcript`.
+`alexandria_library_read` call against `fiscal-ai` `events/transcript`. 240
+credits, 8 of 8 returned, no substitute source involved.
 
-Firecrawl refused the call before running any provider: 240 credits needed, the
-account has none, daily MCP credits refresh that evening. No credits were spent
-and no transcript was fetched, so **every count and every figure above is still
-current**. The retry payload is recorded in `.clawness/handoff.md`.
+An earlier attempt the same day was refused for credits before any provider
+ran; nothing was spent then, and the retry went out once the daily allowance
+refreshed.
 
-No substitute source was used. Motley Fool remains rejected for the reason
-above, and swapping sources to dodge a credit limit would mix two editorial
-conventions inside one panel.
+All eight new calls are usable, so the panel went from 24 of 31 to **32 of 39,
+and from 9 companies to 12**. The figures above are the post-expansion run.
+
+**What changed is the status of the answer, not the answer.** Below 30 calls the
+study could only report "we cannot say"; at 32 it can report a null and mean it.
+The null itself held: no window approaches significance at either the call or
+the company level, the placebo stays clean, and the point estimates moved around
+zero rather than toward a signal — call-level [0,1] went from rho -0.190 to
+-0.037, which is what noise does when the sample grows.
+
+Motley Fool remains rejected, and remained so while credits were exhausted:
+swapping sources to dodge a credit limit would mix two editorial conventions
+inside one panel.
 
 ## Audio path audited; three blockers found (2026-11-22)
 
@@ -230,7 +257,9 @@ in the code, then closed (detail in `ENGINE.md`):
    is now required, lands in `calls_diagnostics.csv`, and
    `stress.assert_single_provenance` makes `score_panel` raise on a mixed panel.
 
-**No figure above changed.** The transcript path never used the affected code,
+**The fixes changed no figure.** Verified against the then-current 31-transcript
+panel, before the expansion above; the 32-call figures come from the eight new
+transcripts, not from these fixes. The transcript path never used the affected code,
 all 31 splits were already high-confidence, and the panel is single-source. The
 study was re-run after the fixes and reproduced every number exactly: 24 usable
 of 31, [0,0] rho −0.135 perm_p 0.787, [0,1] −0.190/0.696, [0,5] −0.104/0.972
@@ -260,7 +289,9 @@ Two honest routes forward, for the user to choose:
 - **Collect real calls.** As a rule of thumb a regularized linear model wants
   10 to 20 rows per feature. With 37 features that is roughly 400 to 750 calls;
   with aggressive feature reduction to the 21 composite features, roughly 200 to
-  400. The project's own floor for the simpler correlation test is 30 calls.
+  400. The project's own floor for the simpler correlation test is 30 calls,
+  which the real transcript panel now clears at 32 — enough to report a null,
+  nowhere near enough to fit a model.
 - **Do not train a model at all.** The pre-specified equal-weight composite
   already answers the question and cannot overfit, because its weights were
   fixed in advance and never see returns. A model fitted on a few hundred calls

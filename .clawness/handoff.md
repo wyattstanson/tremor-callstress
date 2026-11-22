@@ -1,49 +1,30 @@
-# Handoff: finish collecting the earnings-call panel
+# Handoff: panel cleared the floor, verdict is now a reported null
 
-Collecting real earnings-call transcripts to get `callstress` past its 30-call
-inference floor. Still stopped at 31 transcripts (24 usable): Firecrawl credits
-are still exhausted.
+The 8-transcript expansion landed (MCD/JNJ/UNH, 240 credits, 8 of 8). Panel is
+**32 usable of 39, from 12 companies**, and the verdict moved from UNDERPOWERED
+to **NO PREDICTIVE POWER DETECTED**. The null itself did not change; 32 calls
+just clears the project's own 30-call floor, so the p-values can now be read as
+evidence instead of description. Placebo stays clean. 402 tests pass.
 
-**Blocked, 2026-11-22.** The 8-transcript batch was submitted as ONE
-`alexandria_library_read` call and refused before any provider ran:
+Call level: [0,0] +0.033/0.737 · [0,1] -0.037/0.547 · [0,5] +0.012/0.895 (n=30)
+· placebo -0.051/0.916. Company level (conservative): [0,0] +0.119/0.716 ·
+[0,1] +0.196/0.537 · [0,5] +0.300/0.366 (n=11) · placebo +0.175/0.581.
+`company_level_test` prints to stdout and is never saved — recover it by
+loading `out_real/merged.csv` and calling `eventstudy.company_level_test`.
 
-> This request needs up to 240 credits reserved. No provider was executed.
-> The connected Firecrawl account does not have enough credits ... Daily MCP
-> credits refresh in 5h 50m (i.e. ~2026-11-22 22:40 local).
+**Next action.** Nothing is half-finished; the study is complete and committed.
+The open build task is the audio ingest designed in `ENGINE.md`, and it is
+gated on one unknown: fetch a single real Fiscal.ai resource URL from
+`events/ir-events` by hand and see whether it needs a key, expires, or
+redirects. That answer decides how much of the fetcher is needed. Do not build
+it before checking.
 
-Nothing was spent and nothing was fetched. Do not retry it unchanged until
-credits refresh.
+**Open questions.** Gate A stays unapproved — 32 calls clears the correlation
+floor but is far short of the 200-400 a fitted model needs, so approving it is
+the user's call, not a default. Also unresolved, both minor: `out_synthetic/`
+is untracked and not in `.gitignore` (unlike `out/`), and `extract_roster`
+misparses the new synthetic handoff line into a junk roster entry named "Chief
+Executive Officer" (harmless today — it captures 0 spans and the CEO still
+resolves by full name).
 
-**Next action (unchanged).** One `alexandria_library_read` call, provider
-`fiscal-ai`, capability `events/transcript`, 8 options objects in this order
-(30 credits each, 240 total):
-MCD q3-2026, q2-2026, q1-2026 · JNJ q3-2026, q2-2026, q1-2026 · UNH q3-2026,
-q2-2026 — each `{"ticker": "...", "exchange": "NYSE", "eventKey": "..."}`.
-The ~1.7 MB response lands in a tool-results file. Then:
-`python scripts/split_transcript_batch.py <that file> MCD:q3-2026 MCD:q2-2026 MCD:q1-2026 JNJ:q3-2026 JNJ:q2-2026 JNJ:q1-2026 UNH:q3-2026 UNH:q2-2026`
-then `python scripts/run_transcript_study.py`, using the venv at
-`C:\Users\Aryansh Sinha\.venvs\callstress` (project-local venvs break: this
-path is long enough that numba's DLL exceeds Windows MAX_PATH).
-
-**Expect ~23% of calls to be excluded**, not lost: at JPM, NVDA, PEP and PG the
-CFO delivers the prepared remarks and the CEO only appears in Q&A, so there is
-no within-call baseline. That is handled and warned about, not a bug to fix.
-
-**State as of 2026-11-22 (verified, 24 calls / 9 companies).** 256 tests pass.
-Verdict UNDERPOWERED. Call-level: [0,0] rho -0.135 perm_p 0.787; [0,1] rho
--0.190 perm_p 0.696; [0,5] rho -0.104 perm_p 0.972; placebo [-5,-1] rho +0.120
-perm_p 0.816. Company-level (conservative): [0,0] and [0,1] rho -0.133
-perm_p 0.742 (n=9); [0,5] rho +0.048 perm_p 0.936 (n=8); placebo rho +0.217
-perm_p 0.587. Null at every window, placebo clean.
-`company_level_test` is printed to stdout only, never written to `out/` — to
-recover it, load `out_real/merged.csv` and call `eventstudy.company_level_test`.
-
-**Uncommitted:** everything. The repo root is the user's home directory with no
-commits, so nothing has been committed all session — do not `git commit` here
-without asking.
-
-**Open questions.** Motley Fool was already tried and rejected (it condenses
-prepared remarks, see `.clawness/memory.md`). Do not switch sources to work
-around the credit limit.
-
-**Autostart:** no — wait for the user, credits are the blocker.
+**Autostart:** no
