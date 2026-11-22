@@ -250,6 +250,11 @@ def _scatter(merged: pd.DataFrame, car_col: str, theme: str) -> str:
     except ImportError:
         return ""
 
+    # _per_call_table already tolerates a panel with no composite; so must this,
+    # or the guard there is unreachable and the page dies before it.
+    if "composite" not in merged.columns or car_col not in merged.columns:
+        return ""
+
     sub = merged[["composite", car_col]].dropna()
     if len(sub) < 3:
         return ""
