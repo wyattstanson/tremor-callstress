@@ -187,6 +187,9 @@ def study(
             console.print(f"  [red]failed:[/red] {type(exc).__name__}: {exc}")
 
     deltas = {r.record.call_id: r.deltas for r in results if r.usable}
+    # Which pipeline produced each call. score_panel refuses a panel that mixes
+    # them, because the two paths do not measure the same quantity.
+    provenance = {r.record.call_id: r.input_path for r in results if r.usable}
     if len(deltas) < 2:
         console.print(f"[red]only {len(deltas)} usable call(s); cannot score a panel[/red]")
         raise typer.Exit(1)
@@ -196,7 +199,7 @@ def study(
 
     # --- phase 3a: score, still before any price is fetched ---
     console.print("\n[bold]phase 3a: scoring[/bold]")
-    panel = score_panel(deltas, method=method)
+    panel = score_panel(deltas, method=method, provenance=provenance)
     panel.scores.to_csv(out / "stress_scores.csv")
     for note in panel.notes:
         console.print(f"  [yellow]note:[/yellow] {note}")

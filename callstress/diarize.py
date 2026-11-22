@@ -64,6 +64,34 @@ _OPERATOR_TURN_CUES = [
     r"you may (?:ask your question|proceed)",
 ]
 
+# One executive handing the prepared remarks to the next. Unlike Q&A there are
+# no operator turns to split on, so these cues are the only way to tell who is
+# reading which part of the script.
+#
+# The hard part is not finding handoffs, it is NOT finding them. Prepared
+# remarks are dense with topic transitions that look almost identical:
+# "turn to the results for the quarter", "Turning to Services, revenue was",
+# "turn to stores", "turn to the high teens in Q4" all appear in real calls in
+# this repo. Two requirements separate a handoff from a topic change:
+#
+#   1. an explicit object ("the call", "it", "the floor") or the word "over"
+#   2. a name that is actually on this call's roster, checked by the caller
+#
+# "turn to the results" has neither, so it cannot match. Requirement 2 is what
+# makes this safe: an unrecognised name means no handoff, not a guessed one.
+_PREPARED_HANDOFF = re.compile(
+    r"(?:turn|hand|pass|give)(?:ing|s|ed)?\s+"
+    r"(?:(?:the\s+)?(?:call|floor|time|line|microphone|mic|things|podium)\s+|it\s+)?"
+    r"(?:back\s+)?(?:over\s+)?to\s+(?P<rest>.{0,80})",
+    re.IGNORECASE,
+)
+
+# Phrasings that introduce the next speaker without handing anything over.
+_PREPARED_INTRO_HANDOFF = re.compile(
+    r"(?:I|we)(?:'d| would)?\s+(?:like\s+to\s+)?introduce\s+(?P<rest>.{0,80})",
+    re.IGNORECASE,
+)
+
 # Titles that identify the chief executive in an introduction.
 _CEO_TITLES = [
     r"chief executive officer",
@@ -375,6 +403,97 @@ def attribute_turns(
     )
 
 
+def _handoff_target(
+    text: str, names: list[str], first_names: dict[str, str]
+) -> str | None:
+    """The roster member a prepared-remarks handoff names, or None.
+
+    Returning None for an unrecognised name is deliberate. A handoff we cannot
+    resolve to somebody on this call's roster is treated as no handoff at all,
+    which keeps the preceding speaker in place rather than inventing a new one.
+    """
+    for pattern in (_PREPARED_HANDOFF, _PREPARED_INTRO_HANDOFF):
+        m = pattern.search(text)
+        if m is None:
+            continue
+        rest = m.group("rest").lower()
+        # Full names first: "Mr. Andy Jassy" should not resolve on "andy" if a
+        # second Andy is on the roster.
+        for nm in names:
+            if nm.lower() in rest:
+                return nm
+        for fn, full in first_names.items():
+            if re.search(rf"\b{re.escape(fn)}\b", rest):
+                return full
+    return None
+
+
+def attribute_prepared(
+    transcript: Transcript, roster: list[RosterEntry], ceo_name: str | None
+) -> tuple[int, list[str]]:
+    """Label prepared-remarks utterances with the executive reading them.
+
+    Prepared remarks have a rigid, announced structure: the operator reads
+    boilerplate, hands to an executive BY NAME, that person reads their part of
+    the script until the next handoff, and so on. Each cue names who speaks
+    NEXT, and the cue itself is spoken by whoever is finishing.
+
+    Why this has to exist: without it every voice before the Q&A cue lands in
+    the prepared baseline together - operator, investor relations, the CFO and
+    the CEO. Differencing a CEO-only Q&A side against that mixture is not a
+    within-speaker contrast, and it silently swallows the case the transcript
+    path excludes by name: the CFO presents and the CEO only takes questions.
+
+    A call with no resolvable handoff leaves every prepared utterance with the
+    operator, so `select_spans` finds no baseline and the call is excluded.
+    That is the intended outcome. Guessing a presenter would reintroduce the
+    exact contamination this function removes.
+    """
+    warnings: list[str] = []
+    names = [r.name for r in roster]
+    first_names = {r.name.split()[0].lower(): r.name for r in roster if r.name.split()}
+
+    prepared = [u for u in transcript.utterances if u.section == Section.PREPARED]
+    if not prepared:
+        return 0, warnings
+
+    current = "operator"  # boilerplate, until somebody is handed the call
+    attributed = 0
+    for u in prepared:
+        target = _handoff_target(u.text, names, first_names)
+        # The handoff sentence belongs to the speaker finishing, not the one
+        # being introduced, so assign before switching.
+        u.speaker = current
+        if current != "operator":
+            attributed += 1
+        if target is not None and target != current:
+            current = target
+
+    n_ceo = sum(1 for u in prepared if u.speaker == ceo_name) if ceo_name else 0
+    if attributed == 0:
+        warnings.append(
+            "no prepared-remarks handoff could be resolved, so the prepared section "
+            "cannot be attributed to a speaker; this call has no within-speaker "
+            "baseline on the audio path and is excluded rather than differenced "
+            "against a mixture of voices"
+        )
+    elif ceo_name and n_ceo == 0:
+        presenters = sorted({u.speaker for u in prepared if u.speaker != "operator" and u.speaker})
+        warnings.append(
+            f"{ceo_name} read no prepared remarks on this call "
+            f"(prepared remarks by {', '.join(presenters) or 'nobody'}); "
+            "there is no baseline for the same speaker, so the call is excluded"
+        )
+
+    log.info(
+        "prepared attribution: %d of %d utterances attributed, %d to the CEO",
+        attributed,
+        len(prepared),
+        n_ceo,
+    )
+    return attributed, warnings
+
+
 # --------------------------------------------------------------------------- #
 # span selection
 # --------------------------------------------------------------------------- #
@@ -386,16 +505,30 @@ def select_spans(
     With a named CEO we take only their turns. In aggregate mode we take
     management speech and exclude the operator and analysts - whose voices
     would otherwise pollute the pitch statistics badly.
+
+    The filter applies to BOTH sections, and that is the whole point. It used
+    to be nested inside `if section == Section.QA`, which left the prepared
+    baseline holding every voice before the Q&A cue while the Q&A side was
+    narrowed to one person. The within-call difference was then taken across
+    two different speaker populations - the opposite of what it claims to
+    measure. `attribute_prepared` supplies the speakers this relies on; without
+    it a prepared section stays with the operator and yields no spans, so the
+    call is excluded rather than silently mis-differenced.
     """
     out: list[tuple[float, float]] = []
     for u in transcript.utterances:
         if u.section != section:
             continue
-        if section == Section.QA:
-            if u.speaker in {"operator", "analyst"} or not u.is_answer:
-                continue
-            if attribution.method == "operator_cues" and u.speaker != attribution.ceo_name:
-                continue
+        # An unattributed utterance (speaker None) is excluded as firmly as the
+        # operator's. A baseline we cannot name a speaker for is not a baseline,
+        # and allowing None here would make the invariant depend on whether
+        # `attribute_prepared` happened to be called first.
+        if u.speaker is None or u.speaker in {"operator", "analyst"}:
+            continue
+        if section == Section.QA and not u.is_answer:
+            continue
+        if attribution.method == "operator_cues" and u.speaker != attribution.ceo_name:
+            continue
         out.append((u.start, u.end))
     return out
 

@@ -29,6 +29,7 @@ z-scoring and is stated in the report rather than hidden.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -179,6 +180,67 @@ class LeakageError(RuntimeError):
     """Raised when market data reaches a scoring path that must stay blind."""
 
 
+class MixedProvenanceError(RuntimeError):
+    """Raised when one panel holds calls measured by different input paths."""
+
+
+def assert_single_provenance(
+    provenance: dict[str, str] | None,
+    call_ids: Iterable[str],
+    allow_mixed: bool = False,
+) -> list[str]:
+    """Fail loudly if a panel mixes audio-derived and transcript-derived calls.
+
+    Returns notes to attach to the panel; raises when the panel is mixed.
+
+    The two input paths do not compute the same quantity, so pooling them and
+    z-scoring across the result measures the sources as much as the speakers:
+
+    - Feature coverage is computed over the whole panel, so whether the
+      acoustic channel survives at all depends on the audio/transcript ratio.
+      The composite's contents would change with the mix.
+    - Channels are averaged over the channels present, so a transcript call is
+      a 3-channel mean and an audio call a 4-channel mean.
+    - Shared features come from a publisher's transcript on one path and from
+      Whisper on the other, so a source-level mean shift becomes a between-call
+      offset in the composite.
+    - Most audio calls would duplicate events already in the panel, counting
+      one event twice.
+
+    This is the same standard that rejected the abridged second source: mixing
+    two sources inside one panel measures the sources. `allow_mixed` exists only
+    for a deliberately labelled sensitivity analysis, and says so in the notes.
+    """
+    if provenance is None:
+        return [
+            "provenance was not supplied, so the single-source check could not run; "
+            "the panel is assumed to come from one input path"
+        ]
+
+    present = sorted({provenance[c] for c in call_ids if c in provenance})
+    missing = sorted(c for c in call_ids if c not in provenance)
+    if missing:
+        raise MixedProvenanceError(
+            f"no input path recorded for {len(missing)} call(s): {missing[:5]}. "
+            "Every scored call must declare whether it came from audio or a transcript."
+        )
+    if len(present) <= 1:
+        return []
+    if not allow_mixed:
+        counts = {p: sum(1 for c in call_ids if provenance[c] == p) for p in present}
+        raise MixedProvenanceError(
+            f"this panel mixes input paths {counts}. The audio and transcript paths do not "
+            "compute the same quantity, so pooling them z-scores the sources as well as the "
+            "speakers. Score them as separate panels with separate verdicts, or pass "
+            "allow_mixed=True for a labelled sensitivity analysis."
+        )
+    return [
+        f"MIXED PROVENANCE, sensitivity analysis only: this panel pools {present}. "
+        "Shared features were produced by different pipelines, so a source-level mean "
+        "shift appears as a between-call offset. Not a primary result."
+    ]
+
+
 def assert_no_market_data(frame: pd.DataFrame, where: str = "stress scoring") -> None:
     """Fail loudly if any column looks like it came from the market.
 
@@ -276,6 +338,8 @@ def score_panel(
     method: str = "equal",
     min_feature_coverage: float = 0.5,
     min_channel_features: int = 2,
+    provenance: dict[str, str] | None = None,
+    allow_mixed_provenance: bool = False,
 ) -> PanelScores:
     """Standardise feature deltas across calls and build the composite.
 
@@ -283,9 +347,17 @@ def score_panel(
     the channels. method="pca" uses the first principal component of the same
     oriented matrix, sign-aligned to the equal-weight score so "higher means
     more stressed" still holds. PCA is fitted on features only.
+
+    `provenance` maps call_id to its input path ("audio" or "transcript"). A
+    panel that mixes paths is refused, because the two do not measure the same
+    quantity; see `assert_single_provenance`.
     """
     if not deltas_by_call:
         raise ValueError("no calls to score")
+
+    provenance_notes = assert_single_provenance(
+        provenance, deltas_by_call.keys(), allow_mixed_provenance
+    )
 
     all_deltas = pd.DataFrame.from_dict(deltas_by_call, orient="index")
     # Check BEFORE narrowing to known features. Filtering first would discard
@@ -296,7 +368,7 @@ def score_panel(
     raw: pd.DataFrame = pd.DataFrame(all_deltas[known_cols])
 
     n_calls = len(raw)
-    notes: list[str] = []
+    notes: list[str] = list(provenance_notes)
     if n_calls < 3:
         notes.append(
             f"only {n_calls} calls: z-scores across so few observations are not meaningful"

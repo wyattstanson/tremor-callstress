@@ -150,11 +150,19 @@ class TestAttribution:
                   if u.speaker in {"operator", "analyst"}}
         assert not (set(spans) & chosen)
 
-    def test_prepared_spans_are_returned(self):
+    def test_unattributed_prepared_remarks_yield_no_spans(self):
+        """This call script contains no handoff ("I'll turn it over to X"), so
+        nobody can be named as the presenter. Returning spans anyway is the bug
+        this assertion now guards: the prepared baseline would hold every voice
+        before the Q&A cue while the Q&A side was narrowed to one person, and
+        the within-call difference would span two speaker populations.
+
+        See tests/test_attribution.py for the attributed case.
+        """
         t = _transcript(_call_texts())
         assign_sections(t)
         attr = attribute_turns(t, extract_roster(t), "Jane Doe")
-        assert len(select_spans(t, attr, Section.PREPARED)) > 0
+        assert select_spans(t, attr, Section.PREPARED) == []
 
     def test_analyst_pleasantry_is_not_mistaken_for_an_answer(self):
         """The trap: analysts open with a pleasantry as often as executives do.

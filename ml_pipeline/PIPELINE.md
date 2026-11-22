@@ -192,6 +192,58 @@ No substitute source was used. Motley Fool remains rejected for the reason
 above, and swapping sources to dodge a credit limit would mix two editorial
 conventions inside one panel.
 
+## Audio path audited; three blockers found (2026-11-22)
+
+While the fetch was blocked, the engine was audited and the audio path designed
+out properly in `ENGINE.md`. Two findings matter to this document.
+
+**Whisper works.** `.cache/callstress/transcripts` holds nine real
+`faster-whisper/base` transcripts with word-level timings and per-word
+confidence. The shared pitch reference is verified arithmetically: sections
+built at 120 Hz and 170 Hz measure a 6.0 semitone shift against an expectation
+of 6.03. 112 tests were added — 73 for the two engine modules that had none
+(`connectors/asr.py`, `connectors/acoustic.py`) and 39 for the three fixes
+below. The suite is 402 passing, and every new group was confirmed to fail when
+the behaviour it covers is deliberately broken, including reintroducing each of
+the three defects.
+
+**Three defects were found and fixed.** Found by adversarial review, confirmed
+in the code, then closed (detail in `ENGINE.md`):
+
+1. `diarize.select_spans` applied its speaker filter only to the Q&A section,
+   so the audio-path baseline was every voice before the Q&A cue — operator,
+   IR, CFO, CEO — differenced against a CEO-only Q&A side. Not a within-speaker
+   contrast, and it silently defeated the exclusion that removed JPM, NVDA, PEP
+   and PG. Fixed with `diarize.attribute_prepared`, which reads the "I'll turn
+   the call over to X" handoffs, plus filtering both sections. A prepared
+   section that cannot be attributed yields no baseline and the call is
+   excluded, matching the transcript path's behaviour.
+2. `CallResult.usable` ignored `split.confidence`, so a call whose boundary came
+   from the 40% positional fallback was scored like any other. It now requires
+   `confidence == "high"`.
+3. Nothing recorded which path produced a call. `score_panel` computes
+   `min_feature_coverage` across the whole panel, so with 24 transcript calls
+   the acoustic features would be dropped at 8 audio calls and kept at 32 — the
+   composite's contents depending on the mix ratio. Pooled z-scoring would also
+   turn a source-level mean shift into a between-call offset, and most audio
+   calls would duplicate events already in the panel. `CallResult.input_path`
+   is now required, lands in `calls_diagnostics.csv`, and
+   `stress.assert_single_provenance` makes `score_panel` raise on a mixed panel.
+
+**No figure above changed.** The transcript path never used the affected code,
+all 31 splits were already high-confidence, and the panel is single-source. The
+study was re-run after the fixes and reproduced every number exactly: 24 usable
+of 31, [0,0] rho −0.135 perm_p 0.787, [0,1] −0.190/0.696, [0,5] −0.104/0.972
+(n=22), placebo +0.120/0.816, and the same company-level figures. Verdict
+UNDERPOWERED, unchanged.
+
+**Consequence for the study.** Audio and transcript calls are not pooled, and
+that is now enforced rather than intended. The transcript panel remains the
+pre-registered primary result; audio, when it exists, is a separate panel with
+its own verdict. The defensible use of the overlap is a measurement-validity
+check — do the two paths recover the same deltas for the same call — not extra
+rows.
+
 ## Honest assessment before Gate A
 
 **This dataset cannot train a model, and no amount of care in later steps fixes

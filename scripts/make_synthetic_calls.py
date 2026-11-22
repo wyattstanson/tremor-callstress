@@ -115,6 +115,14 @@ _INTRO = [
     "Good morning, and welcome to the fourth quarter earnings conference call.",
     "Joining us today are Jane Harper, Chief Executive Officer, "
     "and Mark Delgado, Chief Financial Officer.",
+    # The handoff is not decoration. Prepared remarks carry no speaker labels,
+    # so this sentence is the only thing that tells the pipeline who is reading
+    # the script - and `diarize.select_spans` excludes a prepared section it
+    # cannot attribute, rather than differencing the CEO's answers against a
+    # mixture of voices. A fixture without a handoff is unscorable, which is
+    # also true of a real call, so leaving it out made the fixture unrealistic
+    # in exactly the dimension the audio path depends on.
+    "I will now turn the call over to Jane Harper, Chief Executive Officer.",
 ]
 
 _PREPARED = [

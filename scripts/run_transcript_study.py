@@ -111,6 +111,7 @@ def main() -> int:
             print(f"  ({i}/{len(records)}) {rec.call_id:20} FAILED {type(exc).__name__}: {exc}")
 
     deltas = {r.record.call_id: r.deltas for r in results if r.usable}
+    provenance = {r.record.call_id: r.input_path for r in results if r.usable}
     if len(deltas) < 3:
         print(f"only {len(deltas)} usable calls")
         return 1
@@ -118,7 +119,7 @@ def main() -> int:
     (OUT / "feature_deltas.json").write_text(json.dumps(deltas, indent=2), encoding="utf-8")
 
     print(f"\nphase 3a: scoring {len(deltas)} calls (still no market data)")
-    panel = score_panel(deltas)
+    panel = score_panel(deltas, provenance=provenance)
     panel.scores.to_csv(OUT / "stress_scores.csv")
     for n in panel.notes:
         print("  note:", n)

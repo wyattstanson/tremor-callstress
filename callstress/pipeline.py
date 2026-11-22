@@ -18,6 +18,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 
@@ -27,6 +28,7 @@ from callstress.diarize import (
     Attribution,
     SectionSplit,
     assign_sections,
+    attribute_prepared,
     attribute_turns,
     extract_roster,
     identify_ceo,
@@ -145,14 +147,29 @@ class CallResult:
     attribution: Attribution
     n_prepared: int
     n_qa: int
+    input_path: Literal["audio", "transcript"]
     transcript_model: str = ""
     duration_s: float = 0.0
     warnings: list[str] = field(default_factory=list)
 
     @property
     def usable(self) -> bool:
-        """Whether this call produced enough to score."""
-        return bool(self.deltas) and self.n_qa > 0 and self.n_prepared > 0
+        """Whether this call produced enough to score.
+
+        The section boundary has to be one we actually found. When no operator
+        cue matches, `find_section_split` falls back to a positional guess at
+        40% of the call and says so with confidence="low"; differencing across
+        a boundary nobody located puts scripted remarks on the Q&A side and
+        spontaneous answers on the baseline, which is noise wearing the shape
+        of a measurement. Such a call is reported with its warning rather than
+        scored.
+        """
+        return (
+            bool(self.deltas)
+            and self.n_qa > 0
+            and self.n_prepared > 0
+            and self.split.confidence == "high"
+        )
 
 
 def analyze_call(
@@ -173,8 +190,12 @@ def analyze_call(
     roster = extract_roster(transcript)
     ceo = identify_ceo(roster, record.ceo_name)
     attribution = attribute_turns(transcript, roster, ceo)
+    # Both sections need a speaker, not just Q&A. Without this the prepared
+    # baseline holds every voice on the call and the within-call difference is
+    # taken across two different speaker populations.
+    _, prepared_warnings = attribute_prepared(transcript, roster, ceo)
 
-    warnings: list[str] = list(attribution.warnings)
+    warnings: list[str] = list(attribution.warnings) + prepared_warnings
     if split.confidence != "high":
         warnings.append(f"section split confidence={split.confidence}: {split.note}")
 
@@ -196,6 +217,7 @@ def analyze_call(
             split=split,
             attribution=attribution,
             n_prepared=len(prepared_utts),
+            input_path="audio",
             n_qa=len(qa_utts),
             transcript_model=transcript.model,
             duration_s=clip.duration,
@@ -254,6 +276,7 @@ def analyze_call(
         split=split,
         attribution=attribution,
         n_prepared=len(prepared_utts),
+        input_path="audio",
         n_qa=len(qa_utts),
         transcript_model=transcript.model,
         duration_s=clip.duration,
@@ -344,6 +367,7 @@ def analyze_transcript_call(
             split=split,
             attribution=tc.attribution,
             n_prepared=len(prepared_utts),
+            input_path="transcript",
             n_qa=len(qa_utts),
             transcript_model=t.model,
             duration_s=tc.duration_s,
@@ -361,6 +385,7 @@ def analyze_transcript_call(
         return CallResult(
             record=record, prepared={}, qa={}, deltas={}, split=split,
             attribution=tc.attribution, n_prepared=len(prepared_utts),
+            input_path="transcript",
             n_qa=len(qa_utts), transcript_model=t.model,
             duration_s=tc.duration_s, warnings=warnings,
         )
@@ -395,6 +420,7 @@ def analyze_transcript_call(
         split=split,
         attribution=tc.attribution,
         n_prepared=len(prepared_utts),
+        input_path="transcript",
         n_qa=len(qa_utts),
         transcript_model=t.model,
         duration_s=tc.duration_s,
@@ -513,6 +539,7 @@ def results_to_frame(results: list[CallResult]) -> pd.DataFrame:
                 "call_date": r.record.call_date.isoformat(),
                 "timing": r.record.timing.value,
                 "duration_min": round(r.duration_s / 60, 1),
+                "input_path": r.input_path,
                 "asr_model": r.transcript_model,
                 "split_confidence": r.split.confidence,
                 "attribution": r.attribution.method,
