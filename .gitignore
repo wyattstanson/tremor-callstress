@@ -1,6 +1,7 @@
 !data/audio/.gitkeep
 *.pyc
 .cache/
+.clawness/guard_sessions.json
 .clawness/sessions.json
 .env.local
 .pytest_cache/
