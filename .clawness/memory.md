@@ -1,0 +1,16 @@
+# Project memory
+
+## Lessons
+- Venv must sit at a short path; nested venv trips Windows MAX_PATH and numba/_typeconv fails, killing librosa.
+- np.savez_compressed appends .npz to a path arg; write via an open handle or atomic .npz.tmp rename breaks.
+- stress.assert_no_market_data must run before filtering to known features, else the leakage guard never fires.
+- ProsusAI/finbert id2label is {0:positive,1:negative,2:neutral}; resolve labels by name or sentiment inverts.
+- Acoustic extract() needs a shared reference_hz across sections or f0_median_st is 0 by construction.
+- Tremor light-theme stress tokens fail AA as small-text fills; put the hue on a dot (callstress/report.py .pill).
+- timing_features takes one word-list PER utterance; flattening across answers invents giant phantom pauses.
+- fiscal-ai events/transcript gives speaker roles + Q&A boundary + paragraph timings; replaces diarize.py guessing.
+- Some CEOs (JPM's Dimon) deliver zero prepared remarks; the within-call baseline is impossible, exclude the call.
+- CFO-delivers-prepared-remarks hits JPM/NVDA/PEP/PG: ~23% of calls have no CEO baseline, a selection bias.
+- Quarters repeat per company; use eventstudy.company_level_test, call-level p-values are optimistic.
+- Motley Fool condenses prepared remarks (AAPL 233w vs 2219w); unusable for prepared-vs-QA differencing.
+- Cross-check a new transcript source against a call you already have before trusting it.

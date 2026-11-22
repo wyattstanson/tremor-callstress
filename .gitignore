@@ -1,0 +1,12 @@
+!data/audio/.gitkeep
+*.pyc
+.cache/
+.clawness/sessions.json
+.env.local
+.pytest_cache/
+.venv/
+__pycache__/
+data/audio/*
+data/calls_synthetic.csv
+logs/
+out/

@@ -1,0 +1,8 @@
+# Normalise text to LF inside the repository and check out native line endings,
+# so the tree is identical whatever core.autocrlf each machine happens to set.
+* text=auto
+
+# Binary assets: never line-ending-converted, never diffed as text.
+*.wav binary
+*.png binary
+*.pdf binary

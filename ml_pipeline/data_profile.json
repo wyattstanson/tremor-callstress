@@ -1,0 +1,581 @@
+{
+  "schema_version": "1",
+  "created": "2026-11-22",
+  "shape": {
+    "n_rows": 6,
+    "n_cols": 48,
+    "memory_mb": 0.0,
+    "sampled": false,
+    "sample_rows": null
+  },
+  "target": {
+    "name": "car_0_1",
+    "task": "multiclass",
+    "n_classes": 6,
+    "class_balance": {
+      "0.032303575211286795": 0.1667,
+      "0.004189476242848225": 0.1667,
+      "0.003908404857908339": 0.1667,
+      "0.015600786947139844": 0.1667,
+      "0.005262789845894544": 0.1667,
+      "-0.002845393089652434": 0.1667
+    },
+    "minority_frac": 0.1667
+  },
+  "columns": {
+    "call_id": {
+      "kind": "id",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0
+    },
+    "f0_median_st": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.2,
+      "median": 0.35,
+      "max": 1.0,
+      "skew": 0.1489,
+      "outlier_frac": 0.0
+    },
+    "f0_std_st": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0486,
+      "median": 0.1871,
+      "max": 0.5309,
+      "skew": 0.2306,
+      "outlier_frac": 0.0
+    },
+    "f0_range_st": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.22,
+      "median": 0.5225,
+      "max": 1.86,
+      "skew": 0.429,
+      "outlier_frac": 0.0
+    },
+    "f0_iqr_st": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.3,
+      "median": 0.2,
+      "max": 0.6,
+      "skew": -0.3749,
+      "outlier_frac": 0.0
+    },
+    "jitter_proxy": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0043,
+      "median": -0.0009,
+      "max": 0.0029,
+      "skew": 0.1017,
+      "outlier_frac": 0.0
+    },
+    "shimmer_proxy": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.4518,
+      "median": -0.0732,
+      "max": 0.0358,
+      "skew": -0.8976,
+      "outlier_frac": 0.0
+    },
+    "rms_db_mean": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.802,
+      "median": 0.6996,
+      "max": 2.0265,
+      "skew": -0.0469,
+      "outlier_frac": 0.0
+    },
+    "rms_db_std": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -2.9554,
+      "median": -0.5785,
+      "max": 1.6698,
+      "skew": -0.1631,
+      "outlier_frac": 0.0
+    },
+    "hnr_proxy_db": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.4279,
+      "median": -0.2079,
+      "max": 0.248,
+      "skew": 0.5728,
+      "outlier_frac": 0.0
+    },
+    "spectral_flatness": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.004,
+      "median": 0.029,
+      "max": 0.1159,
+      "skew": 0.9356,
+      "outlier_frac": 0.0
+    },
+    "spectral_centroid_hz": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -168.5326,
+      "median": -55.723,
+      "max": -20.3516,
+      "skew": -1.1972,
+      "outlier_frac": 0.0
+    },
+    "spectral_centroid_std": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -29.241,
+      "median": 0.1888,
+      "max": 84.5011,
+      "skew": 1.1969,
+      "outlier_frac": 0.0
+    },
+    "spectral_bandwidth_hz": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -166.9919,
+      "median": -36.5861,
+      "max": 1.2137,
+      "skew": -1.5999,
+      "outlier_frac": 0.1667
+    },
+    "voiced_fraction": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.1637,
+      "median": -0.0155,
+      "max": 0.0246,
+      "skew": -1.2809,
+      "outlier_frac": 0.0
+    },
+    "pause_rate_per_min": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -11.072,
+      "median": -6.1341,
+      "max": -1.2126,
+      "skew": -0.0159,
+      "outlier_frac": 0.0
+    },
+    "pause_mean_s": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.1478,
+      "median": 0.0118,
+      "max": 1.0103,
+      "skew": 0.957,
+      "outlier_frac": 0.0
+    },
+    "pause_total_frac": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.13,
+      "median": -0.0333,
+      "max": 0.0818,
+      "skew": 0.6064,
+      "outlier_frac": 0.1667
+    },
+    "gap_std_s": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.1522,
+      "median": -0.0621,
+      "max": 0.2892,
+      "skew": 1.22,
+      "outlier_frac": 0.0
+    },
+    "words_per_min_speaking": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -16.496,
+      "median": 12.0469,
+      "max": 48.9813,
+      "skew": 0.2026,
+      "outlier_frac": 0.0
+    },
+    "words_per_min_wall": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -25.1193,
+      "median": 28.395,
+      "max": 47.3346,
+      "skew": -0.7865,
+      "outlier_frac": 0.0
+    },
+    "hedge_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 31.25,
+      "median": 52.9315,
+      "max": 72.7273,
+      "skew": -0.0883,
+      "outlier_frac": 0.0
+    },
+    "deflection_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 31.25,
+      "median": 39.7694,
+      "max": 56.0748,
+      "skew": 1.2332,
+      "outlier_frac": 0.1667
+    },
+    "negation_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 8.2749,
+      "median": 17.5811,
+      "max": 25.8353,
+      "skew": -0.2012,
+      "outlier_frac": 0.0
+    },
+    "we_i_ratio": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 4,
+      "unique_frac": 0.6667,
+      "min": -2.0,
+      "median": -1.0,
+      "max": -0.3333,
+      "skew": -0.3018,
+      "outlier_frac": 0.0
+    },
+    "type_token_ratio": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0738,
+      "median": -0.0655,
+      "max": -0.0227,
+      "skew": 0.9265,
+      "outlier_frac": 0.0
+    },
+    "intensifier_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 6.0606,
+      "median": 8.8051,
+      "max": 12.5,
+      "skew": 0.2338,
+      "outlier_frac": 0.0
+    },
+    "words_per_answer": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.9653,
+      "median": 0.1435,
+      "max": 1.4333,
+      "skew": 0.1239,
+      "outlier_frac": 0.0
+    },
+    "words_per_sentence": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -4.6905,
+      "median": -3.9221,
+      "max": 1.4107,
+      "skew": 2.2307,
+      "outlier_frac": 0.1667
+    },
+    "first_singular_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 12.0482,
+      "median": 17.3554,
+      "max": 19.1083,
+      "skew": -0.6796,
+      "outlier_frac": 0.0
+    },
+    "first_plural_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 14.4081,
+      "median": 26.2704,
+      "max": 35.196,
+      "skew": -0.2613,
+      "outlier_frac": 0.0
+    },
+    "filler_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -93.3745,
+      "median": -88.3838,
+      "max": -69.301,
+      "skew": 1.8023,
+      "outlier_frac": 0.1667
+    },
+    "immediate_repeat_rate": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 1,
+      "unique_frac": 0.1667,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0,
+      "skew": null,
+      "outlier_frac": 0.0
+    },
+    "net_tone": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.532,
+      "median": -0.4702,
+      "max": -0.4048,
+      "skew": 0.0105,
+      "outlier_frac": 0.0
+    },
+    "p_negative_mean": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 0.0154,
+      "median": 0.0469,
+      "max": 0.0502,
+      "skew": -2.3143,
+      "outlier_frac": 0.1667
+    },
+    "confidence_mean": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 0.0155,
+      "median": 0.0405,
+      "max": 0.0534,
+      "skew": -0.9702,
+      "outlier_frac": 0.0
+    },
+    "tone_dispersion": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0279,
+      "median": 0.0457,
+      "max": 0.099,
+      "skew": -0.7846,
+      "outlier_frac": 0.1667
+    },
+    "negative_share": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 3,
+      "unique_frac": 0.5,
+      "min": 0.0,
+      "median": 0.0625,
+      "max": 0.0667,
+      "skew": -0.9547,
+      "outlier_frac": 0.0
+    },
+    "positive_share": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.5417,
+      "median": -0.4393,
+      "max": -0.4,
+      "skew": -0.5503,
+      "outlier_frac": 0.0
+    },
+    "ticker": {
+      "kind": "id",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0
+    },
+    "call_date": {
+      "kind": "datetime",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "start": "2026-02-05",
+      "end": "2026-02-24"
+    },
+    "timing": {
+      "kind": "categorical",
+      "missing_frac": 0.0,
+      "n_unique": 2,
+      "unique_frac": 0.3333,
+      "n_levels": 2,
+      "top": {
+        "after_close": 0.6667,
+        "before_open": 0.3333
+      }
+    },
+    "event_day": {
+      "kind": "id",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0
+    },
+    "beta": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.2745,
+      "median": 0.3799,
+      "max": 0.962,
+      "skew": -0.0515,
+      "outlier_frac": 0.0
+    },
+    "car_0_0": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0248,
+      "median": 0.0003,
+      "max": 0.0158,
+      "skew": -0.6929,
+      "outlier_frac": 0.0
+    },
+    "car_0_1": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0028,
+      "median": 0.0047,
+      "max": 0.0323,
+      "skew": 1.4051,
+      "outlier_frac": 0.1667
+    },
+    "car_0_5": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": 0.0078,
+      "median": 0.016,
+      "max": 0.0435,
+      "skew": 0.8086,
+      "outlier_frac": 0.0
+    },
+    "car_pre": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6,
+      "unique_frac": 1.0,
+      "min": -0.0719,
+      "median": -0.0119,
+      "max": 0.0311,
+      "skew": -0.1916,
+      "outlier_frac": 0.0
+    }
+  },
+  "duplicates": {
+    "exact_row_frac": 0.0
+  },
+  "constant_columns": [
+    "immediate_repeat_rate"
+  ],
+  "high_cardinality_categoricals": [],
+  "datetime_columns": [
+    "call_date"
+  ],
+  "time_col": "call_date",
+  "group_col": null,
+  "entity_candidates": [
+    "call_id"
+  ],
+  "leakage_suspects": [
+    {
+      "column": "f0_median_st",
+      "reason": "|corr| with target = 0.98"
+    },
+    {
+      "column": "f0_iqr_st",
+      "reason": "|corr| with target = 0.95"
+    },
+    {
+      "column": "words_per_min_speaking",
+      "reason": "|corr| with target = 0.96"
+    },
+    {
+      "column": "negation_rate",
+      "reason": "|corr| with target = 0.96"
+    }
+  ],
+  "traits": {
+    "n_rows": 6,
+    "n_features": 47,
+    "task": "multiclass",
+    "minority_frac": 0.1667,
+    "has_datetime": true,
+    "has_groups": false,
+    "small_data": true,
+    "imbalanced": false,
+    "high_card_categoricals": []
+  }
+}

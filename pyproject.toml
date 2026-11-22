@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "callstress"
+version = "0.1.0"
+description = "Scores vocal + linguistic stress in earnings calls and tests whether it predicted the stock's next move."
+requires-python = ">=3.11"
+dependencies = [
+    "torch==2.15.0",
+    "transformers==5.24.0",
+    "faster-whisper==1.2.1",
+    "librosa==1.0.1",
+    "soundfile==0.14.0",
+    "yfinance==1.8.0",
+    "statsmodels==0.15.0",
+    "pandas",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "typer",
+    "rich",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+callstress = "callstress.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["callstress*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.pyright]
+# The venv lives outside the project on purpose: this directory's path is long
+# enough that numba's DLL exceeded Windows MAX_PATH (260 chars) and librosa
+# failed to import. Point the type checker at it explicitly.
+venvPath = "C:/Users/Aryansh Sinha/.venvs"
+venv = "callstress"
+typeCheckingMode = "standard"
+# pandas 3.x ships inline types that disagree with the bundled stubs on
+# DatetimeIndex.sort_values() and DataFrame.__getitem__ return types. The code
+# is correct at runtime (covered by tests); these two rules are pure stub noise.
+reportAttributeAccessIssue = "warning"
+reportArgumentType = "warning"
