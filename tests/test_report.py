@@ -23,7 +23,7 @@ from callstress import tremor
 from callstress.config import Settings
 from callstress.eventstudy import StudySummary, results_frame
 from callstress.eventstudy import TestResult as _TestResult  # aliased: pytest would collect it
-from callstress.report import write_html_report
+from callstress.report import _signed_bar, _stress_strip, write_html_report
 from callstress.stress import FEATURE_PRIORS, PanelScores
 
 # --------------------------------------------------------------------------- #
@@ -283,3 +283,91 @@ def test_settings_provenance_is_shown(tmp_path):
     assert settings.benchmark in page
     assert settings.whisper_model in page
     assert settings.finbert_model in page
+
+
+# --------------------------------------------------------------------------- #
+# the stress distribution strip
+# --------------------------------------------------------------------------- #
+class TestSignedBar:
+    """Bars grow from a centre line because the composite is a z-score: zero is
+    the panel mean, not a calibrated "no stress"."""
+
+    def test_zero_has_no_length_and_sits_on_the_centre(self):
+        assert _signed_bar(0.0, 2.0) == (0.0, 50.0)
+
+    def test_a_positive_value_grows_right_from_the_centre(self):
+        width, offset = _signed_bar(1.0, 2.0)
+        assert offset == 50.0
+        assert width == pytest.approx(25.0)
+
+    def test_a_negative_value_grows_left_and_ends_at_the_centre(self):
+        width, offset = _signed_bar(-1.0, 2.0)
+        assert width == pytest.approx(25.0)
+        assert offset + width == pytest.approx(50.0)
+
+    def test_the_panel_extreme_reaches_the_edge(self):
+        width, offset = _signed_bar(2.0, 2.0)
+        assert width == pytest.approx(50.0)
+        assert offset + width == pytest.approx(100.0)
+
+    def test_equal_magnitudes_draw_equal_length_either_side(self):
+        pos, _ = _signed_bar(0.8, 1.6)
+        neg, _ = _signed_bar(-0.8, 1.6)
+        assert pos == pytest.approx(neg)
+
+    def test_a_value_beyond_the_peak_is_clamped_not_overflowed(self):
+        """Guards against a bar escaping its track if peak is ever stale."""
+        width, offset = _signed_bar(9.0, 1.0)
+        assert width == pytest.approx(50.0)
+        assert 0.0 <= offset <= 100.0
+
+    def test_a_zero_peak_does_not_divide_by_zero(self):
+        assert _signed_bar(0.0, 0.0) == (0.0, 50.0)
+
+
+class TestStressStrip:
+    def test_one_bar_per_call(self):
+        strip = _stress_strip(_merged())
+        assert strip.count('class="sbar"') == len(_merged())
+
+    def test_it_reports_the_panel_extremes(self):
+        m = _merged()
+        strip = _stress_strip(m)
+        assert f"{m['composite'].max():+.3f}" in strip
+        assert f"{m['composite'].min():+.3f}" in strip
+
+    def test_the_centre_line_is_labelled_as_the_mean_not_as_zero_stress(self):
+        """The composite has no calibrated zero; saying so is the whole point."""
+        assert "panel mean = 0" in _stress_strip(_merged())
+
+    def test_a_panel_without_a_composite_renders_nothing(self):
+        m = _merged().drop(columns=["composite"])
+        assert _stress_strip(m) == ""
+
+    def test_a_single_call_renders_nothing(self):
+        """One bar is not a distribution."""
+        assert _stress_strip(_merged().head(1)) == ""
+
+    def test_call_ids_in_the_tooltips_are_escaped(self):
+        m = _merged()
+        m.index = ["<img src=x>"] + list(m.index[1:])
+        assert "<img src=x>" not in _stress_strip(m)
+
+    def test_the_strip_is_described_for_screen_readers(self):
+        assert 'role="img"' in _stress_strip(_merged())
+        assert "aria-label=" in _stress_strip(_merged())
+
+
+class TestInlineMagnitude:
+    def test_each_scored_call_gets_a_bar_in_the_stress_column(self, tmp_path):
+        page = _render(tmp_path)
+        assert page.count('class="zbar"') == len(_merged())
+
+    def test_the_bar_is_hidden_from_screen_readers(self, tmp_path):
+        """The number beside it already says it; the bar would be noise."""
+        page = _render(tmp_path)
+        assert 'class="zbar" aria-hidden="true"' in page
+
+    def test_the_strip_appears_before_the_table_it_summarises(self, tmp_path):
+        page = _render(tmp_path)
+        assert page.index('class="schart"') < page.index('class="zbar"')

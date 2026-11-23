@@ -246,6 +246,45 @@ tr.placebo td { color: var(--ink-mid); background: var(--surface-base); }
 .down { color: var(--market-down); }
 .flat { color: var(--market-flat); }
 
+/* ---- stress distribution strip ----
+   Bars run from a centre line because the composite is a z-score: zero is the
+   panel mean, not a calibrated "no stress", and a bar growing from the floor
+   would imply an absolute scale the number does not have. */
+.sdist { margin-bottom: var(--space-6); }
+.schart {
+  position: relative; height: 104px;
+  display: flex; align-items: stretch; gap: 2px;
+  padding: var(--space-2) 0;
+}
+.schart::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%;
+  height: 1px; background: var(--border-strong);
+}
+.sbar { position: relative; flex: 1 1 0; min-width: 2px; }
+.sbar i {
+  position: absolute; left: 0; right: 0; display: block;
+  border-radius: 1px; min-height: 1px;
+}
+.saxis {
+  display: flex; justify-content: space-between;
+  margin-top: var(--space-2);
+}
+
+/* ---- inline magnitude in the stress column ---- */
+.zcell { display: flex; flex-direction: column; gap: 5px; min-width: 5rem; }
+.zbar {
+  position: relative; height: 3px; border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+}
+.zbar::before {
+  content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px;
+  width: 1px; background: var(--border-strong);
+}
+.zbar i {
+  position: absolute; top: 0; bottom: 0; display: block;
+  border-radius: var(--radius-pill);
+}
+
 /* ---- caveats ---- */
 ul.caveats { margin: 0; padding-left: var(--space-5); }
 ul.caveats li { margin: var(--space-3) 0; color: var(--ink-mid); }
@@ -441,12 +480,77 @@ def _results_table(results: pd.DataFrame) -> str:
     )
 
 
+def _signed_bar(value: float, peak: float) -> tuple[float, float]:
+    """Length and offset, in percent, for a bar growing from a centre line.
+
+    The composite is a z-score, so zero is the panel mean rather than an
+    absolute "no stress". A bar growing from the floor would assert a
+    calibrated scale the number does not have, so both bars in this report
+    grow out from the middle instead. `peak` is the largest absolute composite
+    in the panel: the widest bar reaches the edge and the rest read against it.
+    """
+    if peak <= 0:
+        return 0.0, 50.0
+    half = min(abs(value) / peak, 1.0) * 50.0
+    return (half, 50.0) if value >= 0 else (half, 50.0 - half)
+
+
+def _composite_peak(values: pd.Series) -> float:
+    """Largest absolute composite in the panel; the scale both bars share."""
+    v = values.astype(float)
+    peak = max(abs(float(v.min())), abs(float(v.max())))
+    return peak if peak > 0 else 1.0
+
+
+def _stress_strip(merged: pd.DataFrame) -> str:
+    """Every scored call at a glance, ranked, before the table of detail.
+
+    Height carries the composite; colour carries the band. Only the height is
+    informative, and that is worth stating: bands are assigned by PERCENTILE,
+    so any panel whatsoever splits into five equal colour groups. A chart of
+    band counts would show five identical blocks and look like a finding. The
+    heights are the real shape - how tightly the calls cluster and how far the
+    extremes sit from the middle.
+    """
+    if "composite" not in merged.columns or len(merged) < 2:
+        return ""
+    ranked = merged.sort_values("composite", ascending=False)
+    vals = ranked["composite"].astype(float)
+    n = len(vals)
+    peak = _composite_peak(vals)
+
+    bars = []
+    for pos, (call_id, raw) in enumerate(vals.items()):
+        value = float(raw)
+        band = tremor.band_for_percentile(100.0 * (n - 1 - pos) / max(1, n - 1))
+        half, _ = _signed_bar(value, peak)
+        edge = "bottom:50%" if value >= 0 else "top:50%"
+        bars.append(
+            f'<span class="sbar"><i style="height:{half:.1f}%;{edge};'
+            f'background:var(--{band.token})" title="{html.escape(str(call_id))} '
+            f'{value:+.3f}"></i></span>'
+        )
+
+    hi, lo = float(vals.iloc[0]), float(vals.iloc[-1])
+    return (
+        '<div class="sdist">'
+        f'<div class="schart" role="img" aria-label="Composite stress for {n} calls, '
+        f'ranked, from {hi:+.2f} down to {lo:+.2f}">' + "".join(bars) + "</div>"
+        '<div class="saxis">'
+        f'<span class="caption">most stressed &middot; <span class="data-sm">{hi:+.3f}</span></span>'
+        '<span class="caption">panel mean = 0</span>'
+        f'<span class="caption"><span class="data-sm">{lo:+.3f}</span> &middot; least stressed</span>'
+        "</div></div>"
+    )
+
+
 def _per_call_table(merged: pd.DataFrame) -> str:
     car_cols = [c for c in merged.columns if c.startswith("car_")]
     if "composite" not in merged.columns:
         return ""
     ranked = merged.sort_values("composite", ascending=False)
     n = len(ranked)
+    peak = _composite_peak(ranked["composite"])
 
     head = ['<tr><th>Call</th><th>Ticker</th><th>Stress</th><th>Band</th>']
     head += [f"<th>{html.escape(c.replace('car_', 'CAR '))}</th>" for c in car_cols]
@@ -466,11 +570,15 @@ def _per_call_table(merged: pd.DataFrame) -> str:
             )
             for c in car_cols
         )
+        composite = float(row["composite"])
+        width, offset = _signed_bar(composite, peak)
         rows.append(
             "<tr>"
             f'<td class="text">{html.escape(str(call_id))}</td>'
             f"<td>{html.escape(ticker)}</td>"
-            f'<td>{float(row["composite"]):+.3f}</td>'
+            f'<td><span class="zcell"><span>{composite:+.3f}</span>'
+            f'<span class="zbar" aria-hidden="true"><i style="width:{width:.1f}%;'
+            f'left:{offset:.1f}%;background:var(--{band.token})"></i></span></span></td>'
             f'<td><span class="pill" style="--pill-dot: var(--{band.token})">'
             f'<span class="dot"></span>{band.label}</span></td>'
             f"{cells}</tr>"
@@ -633,7 +741,11 @@ def write_html_report(
         _sechead(4, "Calls, most stressed first",
                  "The band is this call's percentile <em>within this panel</em>, not an "
                  "absolute stress level. The composite is a z-score, so it has no "
-                 "calibrated zero point and shifts if calls are added or removed."),
+                 "calibrated zero point and shifts if calls are added or removed. "
+                 "Bars run from the panel mean, and their colour is the band - which "
+                 "splits any panel into five equal groups, so read the heights, not "
+                 "the spread of colour."),
+        _stress_strip(merged),
         _per_call_table(merged),
         "</section>",
     ]
