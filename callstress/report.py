@@ -45,7 +45,26 @@ _FONT_LINK = (
 
 
 def _css() -> str:
-    """Tremor tokens plus the page's own rules."""
+    """Tremor tokens plus the page's own rules.
+
+    The page is a dossier, not a dashboard. Three decisions carry it:
+
+    THE VERDICT IS THE FIGURE. Tremor reserves display-xl for "the page's
+    figure, spent once per view". On a results page the figure is not a number,
+    it is the finding, so the verdict is set at display-xl and everything else
+    steps down from it. The old layout buried the finding in a bordered box
+    between the title and a row of tiles, which read as a status chip rather
+    than a conclusion.
+
+    THE RAMP IS THE MOTIF, AND IT TEACHES. The one large graphic is the stress
+    ramp itself, shown as a labelled scale directly under the hero. It is not
+    decoration: it is the legend for the band pills further down, so the reader
+    meets the scale before the data that uses it.
+
+    NO BORDERED CARD FOR THE HEADLINE. Tremor's own checklist rules out
+    left-border cards. The hero sits on the canvas with space around it; the
+    only rules on the page are hairlines that separate, never frame.
+    """
     return (
         tremor.css_variables()
         + """
@@ -53,21 +72,25 @@ def _css() -> str:
 
 body {
   margin: 0;
-  padding: var(--space-12) var(--space-6) var(--space-16);
+  padding: 0 var(--space-6) var(--space-16);
   background: var(--surface-base);
   color: var(--ink-hi);
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-.wrap { max-width: 76rem; margin: 0 auto; }
+.wrap { max-width: 78rem; margin: 0 auto; }
 
 /* ---- type scale, straight from tokens.json ---- */
-.display-lg {
+.display-xl {
   font-family: var(--font-display);
-  font-size: 3rem; line-height: 1.05; font-weight: 700; letter-spacing: -0.025em;
-  margin: 0;
+  /* 4.5rem is the token ceiling; clamp keeps the statement from overflowing
+     a narrow window without ever exceeding the scale. */
+  font-size: clamp(2.125rem, 5.4vw, 4.5rem);
+  line-height: 1.0; font-weight: 700; letter-spacing: -0.03em;
+  margin: 0; text-wrap: balance;
 }
 .display-md {
   font-family: var(--font-display);
@@ -84,7 +107,7 @@ body {
 }
 .caption { font-size: 0.6875rem; line-height: 1.4; font-weight: 500; color: var(--ink-lo); }
 .body-sm { font-size: 0.8125rem; line-height: 1.5; color: var(--ink-mid); }
-.note { color: var(--ink-mid); max-width: 68ch; }
+.note { color: var(--ink-mid); max-width: 64ch; }
 
 /* ---- the number is the hero: every quantity is mono ---- */
 .data-xl {
@@ -95,59 +118,91 @@ body {
 .data-md { font-family: var(--font-mono); font-size: 0.9375rem; line-height: 1.33; font-weight: 500; }
 .data-sm { font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.33; font-weight: 500; }
 
-/* ---- header ---- */
-header { display: flex; align-items: flex-end; justify-content: space-between;
-  gap: var(--space-6); flex-wrap: wrap; margin-bottom: var(--space-10); }
+/* ---- masthead: a thin rule of chrome, then get out of the way ---- */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-6); flex-wrap: wrap;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
 .brand { display: flex; align-items: center; gap: var(--space-3); }
 .wordmark {
-  font-family: var(--font-display); font-size: 1.375rem; font-weight: 600;
+  font-family: var(--font-display); font-size: 1.25rem; font-weight: 600;
   letter-spacing: -0.01em; color: var(--ink-hi);
 }
-/* the voiceprint motif: uneven bars, used once, where the product is listening */
-.voiceprint { display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+/* the voiceprint motif: uneven bars, where the product is listening */
+.voiceprint { display: flex; align-items: flex-end; gap: 3px; height: 20px; }
 .voiceprint i { width: 3px; border-radius: var(--radius-pill); background: var(--brand); display: block; }
 .runmeta { text-align: right; color: var(--ink-lo); }
 
-/* ---- verdict banner ---- */
-.verdict {
-  border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--vcolor);
-  background: var(--surface-panel);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-md);
-  margin-bottom: var(--space-8);
+/* ---- hero: the finding, at the scale of a finding ---- */
+.hero { padding: var(--space-16) 0 var(--space-12); }
+.hero .label { display: block; color: var(--vcolor); margin-bottom: var(--space-5); }
+.hero .lede {
+  margin: var(--space-6) 0 0;
+  font-size: 1.0625rem; line-height: 1.5; font-weight: 500;
+  color: var(--ink-mid); max-width: 58ch;
 }
-.verdict .label { color: var(--vcolor); }
-.verdict p { margin: var(--space-2) 0 0; font-size: 1.0625rem; line-height: 1.5; font-weight: 500; }
+.hero .sub {
+  margin: var(--space-5) 0 0; max-width: 58ch;
+  color: var(--ink-lo); font-size: 0.8125rem; line-height: 1.5;
+}
 
-/* ---- panels ---- */
+/* ---- the stress ramp, shown once, as the legend it also is ---- */
+.ramp { margin: var(--space-10) 0 0; }
+.ramp-bar {
+  height: 6px; border-radius: var(--radius-pill); overflow: hidden;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+}
+.ramp-bar span { display: block; }
+.ramp-keys {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2); margin-top: var(--space-3);
+}
+.ramp-keys span {
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ink-lo);
+}
+.ramp-note { margin: var(--space-3) 0 0; }
+
+/* ---- evidence strip: hairlines, not boxes ---- */
+.strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  margin-top: var(--space-12);
+  border-top: 1px solid var(--border-subtle);
+}
+.stat {
+  padding: var(--space-6) var(--space-6) var(--space-6) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.stat + .stat { padding-left: var(--space-6); border-left: 1px solid var(--border-subtle); }
+.stat .label { display: block; margin-bottom: var(--space-3); }
+.stat .data-lg { color: var(--ink-hi); display: block; }
+.stat .caption { display: block; margin-top: var(--space-2); }
+
+/* ---- sections: numbered like a dossier ---- */
 section { margin-top: var(--space-16); }
-section > h2 { margin-bottom: var(--space-2); }
-section > .note { margin-top: 0; margin-bottom: var(--space-5); }
+.sechead {
+  display: flex; align-items: baseline; gap: var(--space-4);
+  padding-bottom: var(--space-4); margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sechead .idx {
+  font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500;
+  color: var(--brand-text); flex: none; padding-top: 0.35em;
+}
+.sechead > div { flex: 1; min-width: 0; }
+.sechead .note { margin: var(--space-3) 0 0; }
 .panel {
   background: var(--surface-panel);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
-  box-shadow: var(--shadow-sm);
 }
-
-/* ---- metric tiles ---- */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--space-4); }
-.tile {
-  background: var(--surface-raised);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: var(--space-5);
-}
-.tile .label { display: block; margin-bottom: var(--space-2); }
-.tile .data-lg { color: var(--ink-hi); display: block; }
-.tile .caption { display: block; margin-top: var(--space-1); }
 
 /* ---- tables: dense instrument rhythm ---- */
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: right; padding: var(--space-3) var(--space-3); white-space: nowrap; }
+th, td { text-align: right; padding: var(--space-3) var(--space-4); white-space: nowrap; }
 th {
   font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--ink-mid); background: var(--surface-raised);
@@ -155,6 +210,7 @@ th {
 }
 td { border-bottom: 1px solid var(--border-subtle); font-family: var(--font-mono);
   font-size: 0.9375rem; font-weight: 500; color: var(--ink-hi); }
+tbody tr:last-child td { border-bottom: none; }
 th:first-child, td:first-child { text-align: left; }
 td.text { font-family: var(--font-sans); color: var(--ink-mid); white-space: normal; }
 tr.placebo td { color: var(--ink-mid); background: var(--surface-base); }
@@ -192,7 +248,8 @@ tr.placebo td { color: var(--ink-mid); background: var(--surface-base); }
 
 /* ---- caveats ---- */
 ul.caveats { margin: 0; padding-left: var(--space-5); }
-ul.caveats li { margin: var(--space-2) 0; color: var(--ink-mid); }
+ul.caveats li { margin: var(--space-3) 0; color: var(--ink-mid); }
+ul.caveats li::marker { color: var(--stress-elevated); }
 ul.plain { margin: 0; padding-left: var(--space-5); }
 ul.plain li { margin: var(--space-1) 0; color: var(--ink-mid); font-size: 0.8125rem; }
 
@@ -209,13 +266,16 @@ footer { margin-top: var(--space-16); padding-top: var(--space-6);
   border-top: 1px solid var(--border-subtle); color: var(--ink-lo); }
 
 @media (max-width: 767px) {
-  body { padding: var(--space-6) var(--space-4) var(--space-12); }
-  .display-lg { font-size: 2rem; }
+  body { padding: 0 var(--space-4) var(--space-12); }
+  .hero { padding: var(--space-10) 0 var(--space-8); }
   .display-md { font-size: 1.5rem; }
   .data-xl { font-size: 2rem; }
   header { flex-direction: column; align-items: flex-start; }
   .runmeta { text-align: left; }
-  .tiles { grid-template-columns: 1fr; }
+  .strip { grid-template-columns: 1fr; margin-top: var(--space-8); }
+  .stat, .stat + .stat { padding: var(--space-5) 0; border-left: none; }
+  .ramp-keys span { font-size: 0.5625rem; letter-spacing: 0.02em; }
+  .sechead { flex-direction: column; gap: var(--space-2); }
 }
 """
     )
@@ -299,13 +359,46 @@ def _voiceprint(heights: tuple[int, ...] = (7, 14, 9, 20, 12, 16, 6)) -> str:
     return f'<span class="voiceprint" aria-hidden="true">{bars}</span>'
 
 
-def _tile(label: str, value: str, caption: str = "") -> str:
+def _stat(label: str, value: str, caption: str = "") -> str:
+    """One figure in the evidence strip. Hairline-separated, never boxed."""
     cap = f'<span class="caption">{html.escape(caption)}</span>' if caption else ""
     return (
-        '<div class="tile">'
+        '<div class="stat">'
         f'<span class="label">{html.escape(label)}</span>'
         f'<span class="data-lg">{html.escape(value)}</span>'
         f"{cap}</div>"
+    )
+
+
+def _ramp() -> str:
+    """The stress ramp, shown once, as the legend for the band pills below.
+
+    This is the page's one large graphic, and it has a job beyond decoration:
+    the reader meets the five-step scale here, before the table that labels
+    calls with it. Lightness carries the order, so it survives greyscale.
+    """
+    bars = "".join(
+        f'<span style="background: var(--{t})"></span>' for t in tremor.STRESS_RAMP
+    )
+    keys = "".join(f"<span>{html.escape(k)}</span>" for k in tremor.STRESS_BAND_LABELS)
+    return (
+        '<div class="ramp">'
+        f'<div class="ramp-bar" aria-hidden="true">{bars}</div>'
+        f'<div class="ramp-keys">{keys}</div>'
+        '<p class="caption ramp-note">Vocal stress runs calm to acute. A call\'s band '
+        "is its percentile within this panel, not an absolute level.</p>"
+        "</div>"
+    )
+
+
+def _sechead(idx: int, title: str, note: str) -> str:
+    """A numbered section head. The page reads as an indexed dossier."""
+    return (
+        '<div class="sechead">'
+        f'<span class="idx">{idx:02d}</span>'
+        f'<div><h2 class="display-md">{title}</h2>'
+        f'<p class="note">{note}</p></div>'
+        "</div>"
     )
 
 
@@ -432,6 +525,15 @@ def write_html_report(
 
     verdict = summary.verdict()
     vtoken = _verdict_token(verdict)
+    # The verdict is one or two sentences: the finding, then what it means. Set
+    # the finding at display-xl and the rest as a lede, so the hero is a
+    # statement rather than a paragraph. Nothing is dropped - a truncated
+    # verdict on a results page would be the one unforgivable edit.
+    headline, sep, tail = verdict.partition(". ")
+    if sep:
+        headline += "."
+    else:
+        headline, tail = verdict, ""
     car_cols = [c for c in merged.columns if c.startswith("car_") and c != "car_pre"]
     primary = car_cols[0] if car_cols else ""
 
@@ -469,30 +571,35 @@ def write_html_report(
         f"benchmark {html.escape(settings.benchmark)} &middot; "
         f"whisper {html.escape(settings.whisper_model)} &middot; "
         f"{html.escape(settings.finbert_model)}</div></div></header>",
-        "<h1 class='display-lg'>Did the tremor call the move?</h1>",
-        "<p class='note' style='margin-top:var(--space-3)'>Vocal and linguistic stress "
-        "scored from each earnings call, then tested against the abnormal return that "
-        "followed. The score is built without ever seeing a price.</p>",
-        # ---- verdict ----
-        f"<div class='verdict' style='--vcolor: var(--{vtoken})'>"
+        # ---- hero: the verdict IS the figure ----
+        # display-xl is the one slot Tremor reserves for "the page's figure".
+        # On a results page the figure is the finding, so the verdict takes it
+        # and the question it answers drops to a lede underneath.
+        f"<div class='hero' style='--vcolor: var(--{vtoken})'>"
         "<span class='label'>Verdict</span>"
-        f"<p>{html.escape(verdict)}</p></div>",
-        # ---- tiles ----
-        "<div class='tiles'>",
-        _tile("Calls scored", str(summary.n_calls),
+        f"<h1 class='display-xl'>{html.escape(headline)}</h1>"
+        + (f"<p class='lede'>{html.escape(tail)}</p>" if tail else "")
+        + "<p class='sub'>Vocal and linguistic stress scored from each earnings call, "
+        "then tested against the abnormal return that followed. The score is built "
+        "without ever seeing a price.</p>"
+        + _ramp()
+        + "</div>",
+        # ---- evidence strip ----
+        "<div class='strip'>",
+        _stat("Calls scored", str(summary.n_calls),
               f"floor for inference is {summary.min_calls_required}"),
-        _tile("Tests run", str(summary.n_tests), "no multiple-comparison correction"),
-        _tile("Scoring features", str(scored_n),
+        _stat("Tests run", str(summary.n_tests), "no multiple-comparison correction"),
+        _stat("Scoring features", str(scored_n),
               f"of {len(FEATURE_PRIORS)} measured"),
-        _tile("Weighting", panel.method, "fixed in advance, never fitted"),
+        _stat("Weighting", panel.method, "fixed in advance, never fitted"),
         "</div>",
     ]
 
     # ---- caveats first ----
     parts += [
-        "<section><h2 class='display-md'>Read this first</h2>",
-        "<p class='note'>Every reason the numbers below might mislead you, before "
-        "the numbers.</p>",
+        "<section>",
+        _sechead(1, "Read this first",
+                 "Every reason the numbers below might mislead you, before the numbers."),
         "<div class='panel'><ul class='caveats'>"
         + "".join(f"<li>{html.escape(c)}</li>" for c in summary.caveats)
         + "</ul></div></section>",
@@ -500,50 +607,58 @@ def write_html_report(
 
     # ---- the test ----
     parts += [
-        "<section><h2 class='display-md'>Predictive test</h2>",
-        "<p class='note'>One row per event window. The placebo row covers the five "
-        "trading days <em>before</em> the call, which the score cannot possibly "
-        "predict. If the placebo is significant, the score is tracking something "
-        "already in the price rather than forecasting the reaction.</p>",
+        "<section>",
+        _sechead(2, "Predictive test",
+                 "One row per event window. The placebo row covers the five trading days "
+                 "<em>before</em> the call, which the score cannot possibly predict. If the "
+                 "placebo is significant, the score is tracking something already in the "
+                 "price rather than forecasting the reaction."),
         _results_table(results),
         "</section>",
     ]
 
     if chart:
         parts += [
-            "<section><h2 class='display-md'>Score against outcome</h2>",
-            "<p class='note'>One point per call. Colour marks the direction of the "
-            "realised move, not the prediction.</p>",
+            "<section>",
+            _sechead(3, "Score against outcome",
+                     "One point per call. Colour marks the direction of the realised "
+                     "move, not the prediction."),
             chart,
             "</section>",
         ]
 
     # ---- per call ----
     parts += [
-        "<section><h2 class='display-md'>Calls, most stressed first</h2>",
-        "<p class='note'>The band is this call's percentile <em>within this panel</em>, "
-        "not an absolute stress level. The composite is a z-score, so it has no "
-        "calibrated zero point and shifts if calls are added or removed.</p>",
+        "<section>",
+        _sechead(4, "Calls, most stressed first",
+                 "The band is this call's percentile <em>within this panel</em>, not an "
+                 "absolute stress level. The composite is a z-score, so it has no "
+                 "calibrated zero point and shifts if calls are added or removed."),
         _per_call_table(merged),
         "</section>",
     ]
 
     # ---- how it is built ----
     parts += [
-        "<section><h2 class='display-md'>How the score is built</h2>",
-        "<p class='note'>Every feature is a Q&amp;A-minus-prepared-remarks difference, "
-        "z-scored across the panel, then sign-oriented so higher always means more "
-        "stressed. Weights are equal within each channel and equal across channels, "
-        "fixed in advance from the literature. Nothing here is fitted on returns.</p>",
+        "<section>",
+        _sechead(5, "How the score is built",
+                 "Every feature is a Q&amp;A-minus-prepared-remarks difference, z-scored "
+                 "across the panel, then sign-oriented so higher always means more "
+                 "stressed. Weights are equal within each channel and equal across "
+                 "channels, fixed in advance from the literature. Nothing here is fitted "
+                 "on returns."),
         priors_html,
         "</section>",
-        "<section><h2 class='display-md'>Deliberately excluded</h2>",
-        "<p class='note'>Measured and written to the CSV output, but not allowed to "
-        "vote. Either the direction is genuinely ambiguous, or the quantity cannot be "
-        "measured trustworthily from speech recognition output.</p>",
+        "<section>",
+        _sechead(6, "Deliberately excluded",
+                 "Measured and written to the CSV output, but not allowed to vote. Either "
+                 "the direction is genuinely ambiguous, or the quantity cannot be measured "
+                 "trustworthily from speech recognition output."),
         excluded_html,
         "</section>",
-        "<section><h2 class='display-md'>Scoring notes</h2>",
+        "<section>",
+        _sechead(7, "Scoring notes",
+                 "Emitted by the scorer during this run."),
         "<div class='panel'><ul class='plain'>"
         + "".join(f"<li>{html.escape(n)}</li>" for n in panel.notes)
         + "</ul></div></section>",
