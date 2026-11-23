@@ -1,0 +1,10 @@
+{
+  "verdict": "NO PREDICTIVE POWER DETECTED across 3 window(s). The stress score did not rank subsequent abnormal returns better than chance.",
+  "caveats": [
+    "4 tests were run on the same 32 calls; with no multiple-comparison correction, expect roughly one false positive per 20 tests at p<0.05",
+    "stress scores are z-scored across this panel, so they are relative to these calls and will shift if calls are added or removed"
+  ],
+  "n_calls": 32,
+  "n_tests": 4,
+  "min_calls_required": 30
+}

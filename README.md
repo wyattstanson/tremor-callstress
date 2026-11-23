@@ -337,3 +337,38 @@ held constant, any separation the composite finds came from the voice.
 This validates that the chain runs and responds in the right direction. It does
 **not** validate that the score measures human stress: text-to-speech has no
 emotional state.
+
+## The platform
+
+A web front end over the same code: `platform_api/` is a FastAPI service that
+imports `callstress` directly, and `web/` is a Next.js app that reads it. No
+model is reimplemented — Whisper, librosa, FinBERT and yfinance run through the
+same connector bundle the study uses, so the platform shares one model, one
+content-hash cache and one set of settings with the research. Transcribing a
+call the study has already seen returns in milliseconds because it is a cache
+hit, not a second inference.
+
+Run the API and the app in two terminals, from the project root:
+
+```
+python -m uvicorn platform_api.api:app --port 8000
+cd web && npm install && npm run dev
+```
+
+Then open http://localhost:3000. A dock switches between four views: the
+verdict with its caveats and the predictive test, the ranked calls, live
+transcription of an uploaded recording, and a live probe of all five model
+boundaries. Views are addressable by hash (`#calls`, `#live`, `#health`).
+
+The API needs a completed study on disk; run `scripts/run_transcript_study.py`
+first or `/api/panel` returns 503 and the app says so.
+
+**Phase separation survives the move to HTTP.** `/api/panel` serves scores that
+were computed blind to the market, joined to returns only for display.
+`/api/market/{ticker}` is the one route that touches a price, and nothing
+downstream of it scores anything. There is no route that accepts a return and
+produces a score, and a test asserts no such route exists.
+
+Design tokens are generated, not retyped: `scripts/gen_web_tokens.py` writes
+`web/app/tokens.css` from `callstress/tremor.py`, so the app, the HTML report
+and the study cannot drift from one another.

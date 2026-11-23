@@ -1,0 +1,91 @@
+/* GENERATED from callstress/tremor.py - do not edit by hand.
+   Regenerate:  python scripts/gen_web_tokens.py
+
+   The web app and the HTML report read the same tokens from the same tested
+   source, so the platform cannot drift from the design system or from the
+   report it sits beside. */
+
+:root {
+    color-scheme: dark light;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+    --radius-pill: 999px;
+    --font-display: "Urbanist", "Inter", system-ui, sans-serif;
+    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --surface-base: #0a0e15;
+    --surface-panel: #0f1621;
+    --surface-raised: #162231;
+    --surface-overlay: #1d2c3f;
+    --border-subtle: #1f2d3f;
+    --border-strong: #31465f;
+    --ink-hi: #e9f1fa;
+    --ink-mid: #a6b7cb;
+    --ink-lo: #7d90a6;
+    --ink-inverse: #04151d;
+    --brand: #27d3e6;
+    --brand-text: #62e5f3;
+    --brand-muted: #0e3039;
+    --focus: #62e5f3;
+    --stress-calm: #39bdf8;
+    --stress-composed: #3ad9bf;
+    --stress-elevated: #f6c344;
+    --stress-strained: #fb8f45;
+    --stress-acute: #f4607d;
+    --market-up: #3ad99a;
+    --market-down: #f4607d;
+    --market-flat: #8094a9;
+    --signal-hit: #3ad99a;
+    --signal-miss: #f4607d;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.45);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.5);
+    --shadow-lg: 0 18px 48px rgba(0,0,0,0.58);
+    --shadow-focus: 0 0 0 3px rgba(98,229,243,0.35);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface-base: #f5f8fb;
+    --surface-panel: #ffffff;
+    --surface-raised: #eef3f8;
+    --surface-overlay: #e4ebf3;
+    --border-subtle: #e1e8f0;
+    --border-strong: #bccbda;
+    --ink-hi: #0d1724;
+    --ink-mid: #44576d;
+    --ink-lo: #5a6c80;
+    --ink-inverse: #04151d;
+    --brand: #0b94a8;
+    --brand-text: #0a7f90;
+    --brand-muted: #d4f1f6;
+    --focus: #0b94a8;
+    --stress-calm: #0c7fc0;
+    --stress-composed: #0a917d;
+    --stress-elevated: #946500;
+    --stress-strained: #b05212;
+    --stress-acute: #cf2048;
+    --market-up: #07875a;
+    --market-down: #cf2048;
+    --market-flat: #5a6c80;
+    --signal-hit: #07875a;
+    --signal-miss: #cf2048;
+    --shadow-sm: 0 1px 2px rgba(15,30,50,0.08);
+    --shadow-md: 0 4px 16px rgba(15,30,50,0.1);
+    --shadow-lg: 0 18px 48px rgba(15,30,50,0.14);
+    --shadow-focus: 0 0 0 3px rgba(11,148,168,0.3);
+  }
+}
+

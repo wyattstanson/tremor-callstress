@@ -25,7 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "httpx==0.28.1"]
+# The web platform in platform_api/. Kept optional so the study and the CLI
+# install without a web stack.
+platform = ["fastapi==0.165.0", "uvicorn==0.54.0", "python-multipart==0.0.34"]
 
 [project.scripts]
 callstress = "callstress.cli:app"

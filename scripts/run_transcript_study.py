@@ -147,6 +147,24 @@ def main() -> int:
     frame.to_csv(OUT / "test_results.csv", index=False)
     print(frame.to_string(index=False))
 
+    # The verdict and its caveats are the only outputs that were never saved,
+    # so anything reading this run afterwards (the platform API) had to guess
+    # at them from the test table. Write them down instead: a reconstructed
+    # verdict can only ever be a weaker version of the one actually reached.
+    (OUT / "summary.json").write_text(
+        json.dumps(
+            {
+                "verdict": summary.verdict(),
+                "caveats": list(summary.caveats),
+                "n_calls": summary.n_calls,
+                "n_tests": summary.n_tests,
+                "min_calls_required": summary.min_calls_required,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
     caveat = clustering_caveat(merged)
     if caveat:
         print(f"\nclustering: {caveat}")
