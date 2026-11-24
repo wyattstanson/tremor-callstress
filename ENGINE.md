@@ -137,14 +137,14 @@ no edit. That was wrong, for reasons that survived checking:
   convention the project already has.
 - A failed download inside phase 1 vanishes. `cli.analyze` wraps each call in
   `try/except`, prints "failed", and appends nothing, so
-  `calls_diagnostics.csv` has no row for it. The loss is not random: expiring
-  links hit the oldest calls, rate limits hit the tail of a date-sorted
-  manifest. **The panel would be selected by which downloads failed.**
+  `calls_diagnostics.csv` has no row for it. The loss would not be random
+  either: rate limits hit the tail of a date-sorted manifest, so **the panel
+  would be selected by which downloads failed.** (Expiry was the other worry
+  here; the URLs turned out not to expire — see "The unknown, now settled".)
 - `AudioDecodeError` means "could not be decoded". A 401, 429 or timeout is a
   different failure with a different remedy and needs its own error type.
-- Whisper takes minutes per call, so a run is hours long. Fetching everything
-  first shrinks the window in which a signed URL can expire from hours to
-  minutes.
+- Whisper takes minutes per call, so a run is hours long. Fetching first keeps
+  a transport failure from surfacing hours into an analysis run.
 - Separating fetch from analysis is what lets the manifest show total download
   size *before* anything downloads.
 
@@ -172,11 +172,12 @@ a truncated file still decodes and still produces a score:
   `Content-Type`, bytes, `sha256`, decoded duration, timestamp. The sha is the
   real identity — the URL is only a transport key — and pinning it on first
   fetch turns a vendor re-encode into a loud diff instead of a silent swap.
-- Key the cache on `resource_id` or `call_id`, **never the raw URL**: a signed
-  query string makes every re-ingest a fresh key and a duplicate 25–50 MB file.
-- `data/audio_index.csv` must be git-ignored, or store only `resource_id`. A
-  manifest of signed URLs is a credential. `.gitignore` covers `data/audio/*`
-  today but not a manifest at `data/`.
+- Key the cache on `resource_id` or `call_id` rather than the raw URL. The
+  URLs turned out to be stable and unsigned, so this is now insurance rather
+  than a necessity, but it costs nothing and survives a vendor changing shape.
+- `data/audio_index.csv` holds only unsigned, deterministic URLs, so it is not
+  a credential and may be committed. The API key never goes near it; it lives
+  in `.env.local`.
 
 ## Three defects, found and fixed (2026-11-22)
 
@@ -298,10 +299,46 @@ same thing.
   audio calls at a similar rate gives roughly 25 usable — still under
   `min_calls_for_inference = 30`. Pooling would "fix" that by manufacturing n,
   which is the precise reason provenance needs a hard guard rather than a note.
-- **One unknown decides the rest.** Whether a Fiscal.ai resource URL needs a
-  key, is short-lived, or redirects to a CDN is unverified. Fetching a single
-  real URL by hand settles it and determines how much of step C is needed.
-  Building the fetcher before that is guessing.
+## The unknown, now settled (2026-11-24)
+
+`events/ir-events` was called for AAPL (NASDAQ, 30 credits, 12 rows) and one
+audio URL was fetched by hand. Both halves of the answer matter, and they
+point in opposite directions.
+
+**The URLs are simple.** They are deterministic API endpoints built from the
+company key and the resource id, not signed CDN links:
+
+```
+https://api.fiscal.ai/v1/company/ir-events/audio/q3-2026?companyKey=NASDAQ_AAPL
+```
+
+No token, no expiry parameter, and a plain GET returns `400` with **zero**
+redirects. So three of the fetcher's designed complications simply do not
+apply: there is no signed query string to poison the cache key, no short-lived
+link to race against a multi-hour Whisper run, and no cross-host redirect that
+would strip an Authorization header. Keying the cache on `resource_id` is
+right, and the manifest is not a credential.
+
+**But the bytes need a key we do not have.** The response body is exactly:
+
+```json
+{"errors":[{"message":"Missing api key"}]}
+```
+
+Alexandria hands over the *address* of the audio, not the audio. Fetching it
+needs a direct Fiscal.ai subscription, which is a different thing from the
+Firecrawl credits that buy transcripts.
+
+**What this means for the build.** The fetcher is now small and fully
+specified — and it cannot run. Writing it would add a script that returns
+`400` on every call until somebody buys a key, with no way to test it against
+the real thing. That is speculative work, so it is not built. The design above
+stands as the specification for the day a key exists; `FISCAL_AI_API_KEY` in
+`.env.local` is where it would go.
+
+The honest summary: the audio path is blocked on a credential, not on
+engineering. The transcript path remains the one that works, and the study's
+verdict rests on it.
 
 ## The synthetic fixtures need regenerating
 
