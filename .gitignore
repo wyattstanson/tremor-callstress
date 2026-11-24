@@ -12,3 +12,6 @@ data/calls_synthetic.csv
 logs/
 out/
 out_synthetic/
+
+# Playwright MCP capture output (screenshots, snapshots, console logs)
+.playwright-mcp/
