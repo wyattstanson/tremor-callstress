@@ -147,8 +147,151 @@ class YFinanceMarketData(Connector):
         series.name = "close"
         return series
 
+    # -- candles ----------------------------------------------------------- #
+    # Everything below is display-only. The study reads daily_closes and
+    # nothing else, so none of this can reach a feature, a score or a return.
+    # It exists because a close-only line says nothing about the session that
+    # produced it: a call that gapped down and recovered looks identical to
+    # one that drifted, until you can see the open and the range.
+
+    OHLC = ("open", "high", "low", "close", "volume")
+
+    def daily_candles(self, symbol: str, start: str, end: str) -> pd.DataFrame:
+        """Daily OHLCV for `symbol`, indexed by date (tz-naive), `end` inclusive.
+
+        Cached under a different filename from daily_closes so the two never
+        read each other's rows: a close-only cache file has one column and
+        would silently satisfy a candle request with no open, high or low.
+        """
+        cache = self.dir / f"{self._safe(symbol)}_{start}_{end}_ohlc.csv"
+        cached = self._read_candle_cache(cache)
+        if cached is not None:
+            return cached
+
+        end_exclusive = (date.fromisoformat(end) + timedelta(days=1)).isoformat()
+        raw = self._download(symbol, start=start, end=end_exclusive, interval="1d")
+        frame = self._normalize_ohlc(raw, symbol)
+        if frame.empty:
+            raise MarketDataError(
+                f"no candle rows for {symbol} between {start} and {end}. Check the "
+                "ticker (delisted or renamed symbols return empty rather than error)."
+            )
+        frame.to_csv(cache)
+        return frame
+
+    def intraday_candles(
+        self, symbol: str, interval: str = "5m", period: str = "1d"
+    ) -> pd.DataFrame:
+        """Intraday OHLCV for the most recent session(s).
+
+        Deliberately uncached. The daily series is immutable once a session
+        closes, so caching it is free; an intraday series is the thing that
+        changes, and serving a cached copy of it would be a chart that claims
+        to be live and is not. Yahoo keeps 1m bars for about 7 days and 5m for
+        about 60, so a long `period` with a fine `interval` returns empty.
+        """
+        if interval not in _INTRADAY_INTERVALS:
+            raise ValueError(
+                f"interval {interval!r} is not intraday; "
+                f"use one of {sorted(_INTRADAY_INTERVALS)} or daily_candles()"
+            )
+        raw = self._download(symbol, period=period, interval=interval)
+        frame = self._normalize_ohlc(raw, symbol, floor_to_day=False)
+        if frame.empty:
+            raise MarketDataError(
+                f"no intraday rows for {symbol} at {interval} over {period}. Yahoo "
+                "drops intraday history quickly: 1m lasts about 7 days, 5m about 60."
+            )
+        return frame
+
+    @staticmethod
+    def _safe(symbol: str) -> str:
+        return symbol.replace("/", "_").replace("^", "idx_")
+
+    def _read_candle_cache(self, cache: Path) -> pd.DataFrame | None:
+        if not cache.exists():
+            return None
+        try:
+            df = pd.read_csv(cache, index_col=0, parse_dates=True)
+        except (OSError, ValueError, pd.errors.ParserError):
+            log.warning("discarding unreadable candle cache %s", cache)
+            cache.unlink(missing_ok=True)
+            return None
+        if df.empty or not set(self.OHLC).issubset(df.columns):
+            cache.unlink(missing_ok=True)
+            return None
+        return pd.DataFrame(df[list(self.OHLC)]).astype(float)
+
+    def _download(self, symbol: str, **kwargs: object) -> pd.DataFrame:
+        try:
+            import yfinance as yf
+        except ImportError as exc:
+            raise DependencyMissing("yfinance", self.name) from exc
+        log.info("fetching %s candles %s", symbol, kwargs)
+        try:
+            return yf.download(
+                symbol,
+                auto_adjust=True,
+                progress=False,
+                actions=False,
+                threads=False,
+                **kwargs,  # type: ignore[arg-type]
+            )
+        except Exception as exc:
+            raise MarketDataError(
+                f"yfinance failed for {symbol} ({kwargs}): {exc}. "
+                "Yahoo rate-limits aggressively; retry, or widen CACHE_DIR reuse."
+            ) from exc
+
+    @classmethod
+    def _normalize_ohlc(
+        cls, raw: pd.DataFrame, symbol: str, *, floor_to_day: bool = True
+    ) -> pd.DataFrame:
+        """Flatten yfinance's varying column layouts to one OHLCV frame.
+
+        Mirrors _normalize, which handles the same MultiIndex problem for the
+        close-only series. Volume is kept as a float rather than an int: a
+        missing bar yields NaN, and an int column cannot hold it.
+        """
+        if raw is None or len(raw) == 0:
+            return pd.DataFrame(columns=list(cls.OHLC), dtype=float)
+        df = raw.copy()
+
+        picked: dict[str, pd.Series] = {}
+        for field in cls.OHLC:
+            label = field.capitalize()
+            if isinstance(df.columns, pd.MultiIndex):
+                if label not in set(df.columns.get_level_values(0)):
+                    return pd.DataFrame(columns=list(cls.OHLC), dtype=float)
+                col = df[label]
+                if isinstance(col, pd.DataFrame):
+                    col = col[symbol] if symbol in col.columns else col.iloc[:, 0]
+            else:
+                if label not in df.columns:
+                    return pd.DataFrame(columns=list(cls.OHLC), dtype=float)
+                col = df[label]
+            picked[field] = pd.Series(col).astype(float)
+
+        out = pd.DataFrame(picked).dropna(subset=["open", "high", "low", "close"])
+
+        idx = pd.DatetimeIndex(out.index)
+        if idx.tz is not None:
+            # Intraday bars carry an exchange timezone. Convert rather than
+            # drop it, so the clock on a 5m bar still reads as New York time.
+            idx = idx.tz_convert("America/New_York").tz_localize(None)
+        out.index = idx.floor("D") if floor_to_day else idx
+        out = pd.DataFrame(out[~out.index.duplicated(keep="last")]).sort_index()
+        return out
+
     # -- calendar ---------------------------------------------------------- #
     def trading_days(self, benchmark: str, start: str, end: str) -> pd.DatetimeIndex:
         """Actual trading days, read off the benchmark's price index."""
         closes = self.daily_closes(benchmark, start, end)
         return pd.DatetimeIndex(closes.index)
+
+
+#: Intervals Yahoo serves as intraday bars. Anything coarser is a daily
+#: request and belongs in daily_candles, which caches.
+_INTRADAY_INTERVALS = frozenset(
+    {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"}
+)

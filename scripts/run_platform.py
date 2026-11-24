@@ -15,7 +15,9 @@ several seconds later rather than as an error.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -41,7 +43,37 @@ class Problem:
         return f"  - {self.what}\n      fix: {self.fix}"
 
 
-def preflight(root: Path = ROOT, *, prod: bool = False) -> list[Problem]:
+def baked_api_origin(root: Path = ROOT) -> str | None:
+    """The API origin frozen into the production build, if there is one.
+
+    Next evaluates `rewrites()` during `next build` and writes the result to
+    .next/routes-manifest.json. Setting TREMOR_API when starting `next start`
+    therefore changes nothing: the destination was decided at build time.
+    Returns None when there is no build, or no rewrite to read.
+    """
+    manifest = root / "web" / ".next" / "routes-manifest.json"
+    if not manifest.exists():
+        return None
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    rewrites = data.get("rewrites")
+    # The key is a list on a plain config and a dict of phases when
+    # middleware or i18n is involved; handle both rather than guess.
+    if isinstance(rewrites, dict):
+        entries = [r for phase in rewrites.values() if isinstance(phase, list) for r in phase]
+    else:
+        entries = rewrites if isinstance(rewrites, list) else []
+    for entry in entries:
+        dest = str(entry.get("destination", ""))
+        match = re.match(r"^(https?://[^/]+)/api/", dest)
+        if match:
+            return match.group(1)
+    return None
+
+
+def preflight(root: Path = ROOT, *, prod: bool = False, api_port: int | None = None) -> list[Problem]:
     """Everything that would otherwise fail as a blank page.
 
     Pure and path-driven so it can be tested without starting a server.
@@ -74,6 +106,22 @@ def preflight(root: Path = ROOT, *, prod: bool = False) -> list[Problem]:
         problems.append(
             Problem("npm is not on PATH", "install Node.js 20 or newer"),
         )
+    if prod and api_port is not None:
+        baked = baked_api_origin(root)
+        want = f"http://127.0.0.1:{api_port}"
+        if baked is not None and baked != want:
+            # Silent before this check: every page loads, the panel renders
+            # from whatever is listening on the baked port, and only routes
+            # that process did not have come back 404.
+            problems.append(
+                Problem(
+                    f"the build proxies /api to {baked}, but the API will run on "
+                    f"{want}. Next freezes the rewrite at build time, so starting "
+                    "it with another port silently talks to the wrong backend",
+                    f"cd web && TREMOR_API={want} npm run build   "
+                    f"(or start with --api-port {baked.rsplit(':', 1)[-1]})",
+                )
+            )
     return problems
 
 
@@ -127,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--web-port", type=int, default=WEB_PORT_DEFAULT)
     args = ap.parse_args(argv)
 
-    problems = preflight(prod=args.prod)
+    problems = preflight(prod=args.prod, api_port=args.api_port)
     if problems:
         print("Cannot start the platform:\n")
         print("\n".join(p.line() for p in problems))

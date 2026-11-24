@@ -23,12 +23,19 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Request,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from callstress.config import Settings
-from platform_api import service
+from platform_api import live, service
 
 log = logging.getLogger(__name__)
 
@@ -117,6 +124,139 @@ def get_market(ticker: str, start: str, end: str) -> dict[str, Any]:
         "points": [
             {"date": str(idx)[:10], "close": float(v)} for idx, v in closes.items()
         ],
+    }
+
+
+@app.get("/api/candles/{ticker}")
+def get_candles(ticker: str, start: str, end: str) -> dict[str, Any]:
+    """Daily OHLCV for one symbol. Display only, like /api/market."""
+    try:
+        return service.candles(ticker, start, end, _settings())
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"candles unavailable: {exc}") from exc
+
+
+@app.get("/api/intraday/{ticker}")
+def get_intraday(ticker: str, interval: str = "5m", period: str = "1d") -> dict[str, Any]:
+    """Intraday OHLCV for the latest session, with a `live` flag read off the data.
+
+    Uncached downstream, so polling this is what makes the terminal move. When
+    the market is shut the bars are real and `live` is false; the UI says so
+    rather than inventing ticks to look busy.
+    """
+    try:
+        return service.intraday(ticker, _settings(), interval=interval, period=period)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"intraday unavailable: {exc}") from exc
+
+
+@app.get("/api/tape")
+def get_tape() -> dict[str, Any]:
+    """Last close and change for every issuer in the panel, for the ticker strip."""
+    try:
+        panel = service.load_panel(OUT_DIR)
+    except service.PanelUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    tickers = sorted({row.ticker for row in panel.rows})
+    return service.tape(_settings(), tickers)
+
+
+# --------------------------------------------------------------------------- #
+# live microphone
+#
+# Three small routes instead of a websocket: Next proxies /api/* in both dev
+# and prod, so these are same-origin wherever the launcher put the ports.
+# platform_api/live.py explains the rest of the reasoning.
+# --------------------------------------------------------------------------- #
+LIVE = live.SessionStore()
+
+#: One chunk is a few seconds of 16 kHz mono PCM, about 96 KB at 3s. The cap
+#: is generous enough for a slow client that batches two, and small enough
+#: that a bad request cannot allocate a gigabyte.
+MAX_CHUNK_BYTES = 4 * 1024 * 1024
+
+
+@app.post("/api/listen/start")
+def post_listen_start() -> dict[str, Any]:
+    """Open a recording session and tell the client how to feed it."""
+    session = LIVE.start()
+    return {
+        "session_id": session.session_id,
+        "sample_rate": live.SAMPLE_RATE,
+        "chunk_seconds": live.CHUNK_SECONDS,
+        "format": "pcm_s16le_mono",
+        "max_seconds": LIVE.max_seconds,
+    }
+
+
+@app.post("/api/listen/{session_id}/chunk")
+async def post_listen_chunk(session_id: str, request: Request) -> dict[str, Any]:
+    """Accept one chunk of PCM, return its transcript and acoustic readout.
+
+    Transcribing the chunk alone rather than the whole buffer keeps the cost
+    per chunk flat: re-reading the entire recording every three seconds is
+    quadratic and falls behind the speaker within a minute.
+    """
+    raw = await request.body()
+    if len(raw) > MAX_CHUNK_BYTES:
+        raise HTTPException(status_code=413, detail=f"chunk over {MAX_CHUNK_BYTES} bytes")
+    try:
+        session = LIVE.append(session_id, raw)
+    except live.LiveSessionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    chunk = live.pcm16_to_float32(raw)
+    acoustics = await asyncio.to_thread(live.acoustic_snapshot, chunk, live.SAMPLE_RATE)
+    text = ""
+    if chunk.size >= live.SAMPLE_RATE // 2:  # under half a second has no words in it
+        try:
+            result = await asyncio.to_thread(
+                service.transcribe_samples, chunk, _settings(), f"live:{session_id[:8]}"
+            )
+            text = result["text"]
+        except Exception as exc:  # noqa: BLE001 - a bad chunk must not end the session
+            log.exception("live chunk transcription failed")
+            return {
+                "elapsed_s": round(session.seconds, 2),
+                "text": "",
+                "acoustics": acoustics,
+                "error": str(exc)[:200],
+            }
+    return {
+        "elapsed_s": round(session.seconds, 2),
+        "text": text,
+        "acoustics": acoustics,
+    }
+
+
+@app.post("/api/listen/{session_id}/stop")
+async def post_listen_stop(session_id: str) -> dict[str, Any]:
+    """Close the session and report the whole recording's acoustics.
+
+    The full-recording numbers are not the chunk numbers averaged: a median
+    f0 over ten minutes is not the mean of ten medians, and pause structure
+    only exists across chunk boundaries.
+    """
+    try:
+        session = LIVE.close(session_id)
+    except live.LiveSessionError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    samples = session.samples
+    acoustics = await asyncio.to_thread(live.acoustic_snapshot, samples, session.sample_rate)
+    LIVE.drop(session_id)
+    return {
+        "session_id": session_id,
+        "duration_s": round(session.seconds, 2),
+        "acoustics": acoustics,
+        # Said plainly because the whole platform is about one number, and
+        # this is not it.
+        "note": (
+            "Raw channel readings only. The stress score is a within-call "
+            "difference — a speaker's Q&A against their own prepared remarks — "
+            "so it needs a full call with both sections, not a microphone."
+        ),
     }
 
 

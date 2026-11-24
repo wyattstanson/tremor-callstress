@@ -143,6 +143,11 @@ a {
     max(24px, env(safe-area-inset-right, 0px));
 }
 
+/* The terminal needs the width: three panes and a candle chart inside 76rem
+   squeeze the chart until the bars merge. Declared after .inner, not before:
+   same specificity, so source order is what decides it. */
+.inner--wide { max-width: 104rem; }
+
 /* ---------- masthead ---------- */
 .masthead {
   position: sticky;
@@ -658,6 +663,26 @@ tr.placebo td {
   --brand-muted: #2e1f06;
   --focus: var(--term-bright);
 
+  /* The terminal is dark whatever the rest of the page is doing, so it must
+     also take the DARK theme's semantic colours. Inheriting them let the
+     light theme's values — picked for a white background — land on this
+     near-black panel: #07875a measured 4.38:1 against it and #cf2048 3.75:1,
+     under AA, which is how a green candle ended up barely visible.
+     These are the dark-theme values from tokens.css and nothing else; they
+     are not restyled to amber, because direction and stress band are
+     meanings a reader already has, and recolouring them would cost more
+     than the visual consistency gains. */
+  --market-up: #3ad99a;
+  --market-down: #f4607d;
+  --market-flat: #8094a9;
+  --signal-hit: #3ad99a;
+  --signal-miss: #f4607d;
+  --stress-calm: #39bdf8;
+  --stress-composed: #3ad9bf;
+  --stress-elevated: #f6c344;
+  --stress-strained: #fb8f45;
+  --stress-acute: #f4607d;
+
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.5;
@@ -665,6 +690,14 @@ tr.placebo td {
   color: var(--ink-mid);
   display: grid;
   grid-template-rows: auto 1fr auto;
+  /* The implicit column track would be `auto`, which means max-content, and
+     the candle chart's SVG has an intrinsic width from its viewBox. That
+     sized this grid's single column to ~3500px, so every row inside it was
+     laid out against a width the terminal does not have: the readout pane
+     went off-screen and the chart letterboxed itself out of view. Naming
+     the track as minmax(0, 1fr) is what actually caps it — min-width: 0 on
+     the children cannot help while the track they sit in is unbounded. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   background: var(--border-subtle);
   border: 1px solid var(--border-strong);
@@ -721,10 +754,17 @@ tr.placebo td {
 /* panel grid */
 .term__body {
   display: grid;
-  grid-template-columns: 15rem 1fr 15rem;
+  grid-template-columns: 15rem minmax(0, 1fr) 15rem;
   gap: 1px;
   background: var(--border-subtle);
   min-height: 0;
+  /* .term is itself a grid, and a grid item's min-width defaults to auto —
+     its min-content. The chart's SVG has an intrinsic width from its
+     viewBox, so without this the body grew to ~3500px, the readout column
+     was pushed off-screen and the chart letterboxed itself out of view
+     inside an over-wide box. minmax(0, 1fr) above is not enough on its own;
+     the track can only shrink once the container can. */
+  min-width: 0;
 }
 .term__pane {
   background: var(--surface-panel);
@@ -732,7 +772,15 @@ tr.placebo td {
   min-width: 0;
   overflow: auto;
 }
-.term__pane--center { display: flex; flex-direction: column; gap: var(--space-3); }
+.term__pane--center {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* Flex items default to min-width:auto, which is the same trap one level
+   down: without this the figure refuses to shrink below the SVG's
+   intrinsic width. */
+.term__pane--center > * { min-width: 0; }
 .term__head {
   color: var(--term-amber);
   letter-spacing: 0.14em;
@@ -750,7 +798,7 @@ tr.placebo td {
 /* securities list */
 .term__row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   gap: var(--space-3);
   padding: 3px var(--space-2);
   cursor: pointer;
@@ -831,4 +879,321 @@ tr.placebo td {
 @media (max-width: 1023px) {
   .term__body { grid-template-columns: 1fr; }
   .term__pane { max-height: 18rem; }
+}
+
+/* ---------- the tape ----------
+   A real strip of real closes. It moves because a tape moves, not to look
+   busy: the numbers under it are re-read every ninety seconds and the state
+   lamp says whether the session they came from is still open.
+
+   The run is duplicated and translated by exactly half its own width, which
+   is what makes the loop seamless — at -50% the second copy sits precisely
+   where the first started. */
+.tape {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface-base);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  min-height: 28px;
+}
+.tape__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-3);
+  border-right: 1px solid var(--border-strong);
+  letter-spacing: 0.12em;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--term-dim);
+}
+.tape__state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.tape__state--live { color: var(--market-up); }
+.tape__state--live i { animation: tapepulse 2s ease-in-out infinite; }
+.tape__state--delayed { color: var(--term-bright); }
+.tape__state--closed { color: var(--term-dim); }
+@keyframes tapepulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+.tape__win {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  /* The strip is decorative motion over real values; fading the ends stops
+     a half-cut ticker reading as a wrong price. */
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+.tape__run {
+  display: flex;
+  animation-name: tapescroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.tape__list {
+  display: flex;
+  gap: var(--space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-4) 0 0;
+}
+.tape__list li {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.tape__list b { color: var(--term-bright); font-weight: 600; letter-spacing: 0.06em; }
+.tape__px { color: var(--term-amber); }
+.tape__bad { color: var(--term-dim); }
+@keyframes tapescroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+/* ---------- chart header ---------- */
+.term__chead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.term__head--inline { position: static; margin-bottom: 0; flex: none; }
+.term__head--spaced { margin-top: var(--space-5); position: static; }
+.term__tabs { display: flex; gap: 1px; background: var(--border-strong); }
+.term__tab {
+  font: inherit;
+  font-size: 0.625rem;
+  letter-spacing: 0.1em;
+  padding: 3px 10px;
+  border: 0;
+  background: var(--surface-panel);
+  color: var(--term-dim);
+  cursor: pointer;
+  transition: color 240ms cubic-bezier(0.32, 0.72, 0, 1),
+    background 240ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.term__tab:hover { color: var(--term-bright); }
+.term__tab[aria-selected="true"] {
+  background: var(--term-amber);
+  color: #140c00;
+  font-weight: 600;
+}
+.term__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+  color: var(--term-dim);
+}
+.term__state i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.term__state em { font-style: normal; color: var(--term-dim); font-weight: 400; letter-spacing: 0.04em; }
+.term__state--live { color: var(--market-up); }
+.term__state--live i { animation: tapepulse 2s ease-in-out infinite; }
+.term__state--delayed { color: var(--term-bright); }
+
+.term__rowq { text-align: right; min-width: 4.5rem; }
+.term__dim { color: var(--term-dim); }
+.term__verdict { color: var(--ink-mid); margin: 0; }
+.term__verdictfoot { color: var(--ink-lo); margin-top: var(--space-2); }
+.term__fkeys__end { margin-left: auto; }
+
+/* ---------- candlesticks ----------
+   Up and down keep the palette's market colours rather than the terminal
+   amber: direction is the one thing on this screen where colour is already
+   a convention the reader brings with them, and recolouring it would cost
+   more than the visual consistency gains. */
+.ccx { width: 100%; min-width: 0; }
+.ccx svg { display: block; overflow: visible; }
+.ccx__grid { stroke: var(--border-subtle); stroke-width: 1; }
+.ccx__axis {
+  fill: var(--term-dim);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.ccx__event { stroke: var(--term-amber); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.85; }
+.ccx__eventlabel {
+  fill: var(--term-bright);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.ccx__wick { stroke-width: 1; }
+.ccx__body { stroke-width: 1; }
+.ccx__k--up .ccx__wick { stroke: var(--market-up); }
+.ccx__k--up .ccx__body { fill: var(--market-up); stroke: var(--market-up); }
+.ccx__k--down .ccx__wick { stroke: var(--market-down); }
+.ccx__k--down .ccx__body { fill: var(--market-down); stroke: var(--market-down); }
+
+/* Bars grow from their own close on first paint and then hold still. A
+   chart whose bars keep moving is a chart you cannot read a level off. */
+.ccx__k {
+  transform: scaleY(0.001);
+  opacity: 0;
+  transition:
+    transform 620ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-drawn="true"] .ccx__k { transform: scaleY(1); opacity: 1; }
+
+.ccx__body--forming { animation: forming 1.6s ease-in-out infinite; }
+@keyframes forming {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.ccx__lastline { stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.7; }
+.ccx__lastline--up { stroke: var(--market-up); }
+.ccx__lastline--down { stroke: var(--market-down); }
+.ccx__tag--up { fill: var(--market-up); }
+.ccx__tag--down { fill: var(--market-down); }
+.ccx__tagtext {
+  fill: #06100c;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+.ccx__pulse { fill: var(--market-up); animation: forming 1.6s ease-in-out infinite; }
+
+.ccx__volbar { opacity: 0.5; transition: opacity 400ms cubic-bezier(0.32, 0.72, 0, 1); }
+.ccx__volbar--up { fill: var(--market-up); }
+.ccx__volbar--down { fill: var(--market-down); }
+.ccx__cap {
+  color: var(--term-dim);
+  font-size: 0.6875rem;
+  line-height: 1.55;
+  margin-top: var(--space-3);
+  max-width: 90ch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tape__run { animation: none; }
+  .ccx__k { transform: none; opacity: 1; transition: none; }
+  .ccx__body--forming,
+  .ccx__pulse,
+  .tape__state--live i,
+  .term__state--live i { animation: none; }
+}
+
+/* ---------- live recorder ---------- */
+.rec {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  padding: var(--space-6);
+}
+.rec__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.rec__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 20px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--ink-hi);
+  cursor: pointer;
+  transition:
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    background 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    border-color 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.rec__btn:hover:not(:disabled) { border-color: var(--brand); }
+.rec__btn:active:not(:disabled) { transform: scale(0.98); }
+.rec__btn:disabled { opacity: 0.55; cursor: progress; }
+.rec__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-lo);
+  flex: none;
+}
+.rec__btn--on { border-color: var(--signal-miss); }
+.rec__btn--on .rec__dot {
+  background: var(--signal-miss);
+  animation: recpulse 1.4s ease-in-out infinite;
+}
+@keyframes recpulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+.rec__meter {
+  flex: 1;
+  min-width: 8rem;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.rec__meter span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--market-up), var(--brand));
+  transform-origin: left center;
+  /* Transform, never width: the meter updates many times a second and
+     animating width would relayout the row each time. */
+  transition: transform 90ms linear;
+}
+.rec__level,
+.rec__clock { color: var(--ink-lo); flex: none; }
+.rec__hint { margin-top: var(--space-4); }
+.rec__err { margin-top: var(--space-4); color: var(--signal-miss); }
+
+.rec__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1px;
+  background: var(--border-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-top: var(--space-6);
+}
+.rec__cell {
+  background: var(--surface-base);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rec__caveat {
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-left: 2px solid var(--brand);
+  background: var(--surface-base);
+  color: var(--ink-mid);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  max-width: 76ch;
+}
+.rec__caveat b { color: var(--ink-hi); }
+.rec__feed { margin-top: var(--space-6); max-height: 22rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rec__btn--on .rec__dot { animation: none; }
+  .rec__meter span { transition: none; }
 }

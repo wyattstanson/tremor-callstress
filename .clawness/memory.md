@@ -18,3 +18,7 @@
 - node --test runs .ts natively on Node 24; tsconfig needs allowImportingTsExtensions for the .ts import.
 - npx-spawned dev servers outlive TaskStop and keep the port; start the next one on a new port.
 - npm is npm.cmd on Windows; Popen needs ["cmd","/c","npm",...] or CreateProcess raises FileNotFoundError.
+- A `--` inside an XML comment kills an .svg loaded via <img>/<link rel=icon>; next build never catches it (tests/test_web_assets.py).
+- node --test strip-only rejects TS parameter properties (constructor(readonly x)); declare fields explicitly.
+- Next bakes rewrites() into .next/routes-manifest.json at build; TREMOR_API at `next start` is ignored (run_platform preflight).
+- A grid with only grid-template-rows gets an auto column = max-content; an SVG viewBox then blows the layout out (globals.css .term).

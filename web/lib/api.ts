@@ -2,6 +2,10 @@
    Shapes mirror platform_api/service.py. Requests go to /api/* and Next
    rewrites them to the backend, so there are no absolute URLs in components. */
 
+import type { Candle } from "@/lib/candles";
+
+export type { Candle };
+
 export type BandKey = "calm" | "composed" | "elevated" | "strained" | "acute";
 
 export interface WindowResult {
@@ -107,6 +111,107 @@ export const getMarket = (ticker: string, start: string, end: string) =>
   get<{ ticker: string; points: { date: string; close: number }[] }>(
     `/api/market/${encodeURIComponent(ticker)}?start=${start}&end=${end}`,
   );
+
+export interface CandleSeries {
+  ticker: string;
+  interval: string;
+  candles: Candle[];
+}
+
+export interface IntradaySeries extends CandleSeries {
+  session_date: string | null;
+  last_bar_at: string | null;
+  age_seconds: number | null;
+  /** Read off the newest bar's age by the backend, not from a market calendar. */
+  live: boolean;
+}
+
+export interface Quote {
+  ticker: string;
+  last?: number;
+  change?: number;
+  change_pct?: number | null;
+  as_of?: string;
+  /** Set when this one symbol failed; the rest of the strip still renders. */
+  error?: string;
+}
+
+export const getCandles = (ticker: string, start: string, end: string) =>
+  get<CandleSeries>(
+    `/api/candles/${encodeURIComponent(ticker)}?start=${start}&end=${end}`,
+  );
+
+export const getIntraday = (ticker: string, interval = "5m", period = "1d") =>
+  get<IntradaySeries>(
+    `/api/intraday/${encodeURIComponent(ticker)}?interval=${interval}&period=${period}`,
+  );
+
+export const getTape = () =>
+  get<{ quotes: Quote[]; fetched_at: string }>("/api/tape");
+
+/* ---- live microphone ---------------------------------------------------- */
+
+export interface Acoustics {
+  seconds: number;
+  level_dbfs: number;
+  peak_dbfs: number;
+  f0_median_hz: number | null;
+  f0_iqr_hz: number | null;
+  f0_method: string | null;
+  voiced_fraction: number;
+  silent_fraction: number;
+}
+
+export interface ListenStart {
+  session_id: string;
+  sample_rate: number;
+  chunk_seconds: number;
+  format: string;
+  max_seconds: number;
+}
+
+export interface ListenChunk {
+  elapsed_s: number;
+  text: string;
+  acoustics: Acoustics;
+  /** A chunk that failed to transcribe; the session carries on. */
+  error?: string;
+}
+
+export interface ListenStop {
+  session_id: string;
+  duration_s: number;
+  acoustics: Acoustics;
+  note: string;
+}
+
+async function post<T>(path: string, body?: BodyInit, type?: string): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    body,
+    headers: type ? { "Content-Type": type } : undefined,
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = ((await res.json()) as { detail?: string }).detail ?? detail;
+    } catch {
+      /* keep the status text */
+    }
+    throw new ApiError(detail, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+export const listenStart = () => post<ListenStart>("/api/listen/start");
+export const listenChunk = (id: string, pcm: ArrayBuffer) =>
+  post<ListenChunk>(
+    `/api/listen/${encodeURIComponent(id)}/chunk`,
+    pcm,
+    "application/octet-stream",
+  );
+export const listenStop = (id: string) =>
+  post<ListenStop>(`/api/listen/${encodeURIComponent(id)}/stop`);
 
 export async function transcribe(file: File): Promise<Transcript> {
   const body = new FormData();

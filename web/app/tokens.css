@@ -23,9 +23,12 @@
     --radius-lg: 16px;
     --radius-xl: 24px;
     --radius-pill: 999px;
-    --font-display: "Urbanist", "Inter", system-ui, sans-serif;
-    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* The fallbacks are the platform's own faces, never Inter or Helvetica:
+       if a CDN is blocked, the page should look like the operating system
+       rather than like a different website. */
+    --font-display: "Clash Display", "Satoshi", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     --surface-base: #0a0e15;
     --surface-panel: #0f1621;
     --surface-raised: #162231;

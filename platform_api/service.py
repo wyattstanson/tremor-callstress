@@ -21,10 +21,11 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from callstress import tremor
@@ -327,6 +328,181 @@ def transcribe(audio_path: str | Path, settings: Settings) -> dict[str, Any]:
                     for w in u.words
                 ],
             }
+            for u in transcript.utterances
+        ],
+    }
+
+
+# --------------------------------------------------------------------------- #
+# candles and the tape
+#
+# Display only. Nothing below is read by the study: the scoring path takes
+# daily_closes and joins returns in phase 3b, long after every score exists.
+# --------------------------------------------------------------------------- #
+def candles(ticker: str, start: str, end: str, settings: Settings) -> dict[str, Any]:
+    """Daily OHLCV for one symbol over an inclusive date range."""
+    from callstress.connectors import build_connectors
+
+    frame = build_connectors(settings).market.daily_candles(ticker, start, end)
+    return {
+        "ticker": ticker.upper(),
+        "interval": "1d",
+        "candles": _candle_rows(frame, stamp="date"),
+    }
+
+
+def intraday(ticker: str, settings: Settings, interval: str = "5m",
+             period: str = "1d") -> dict[str, Any]:
+    """Intraday OHLCV for the latest session, with an honest liveness flag.
+
+    `live` is derived from the data rather than from a holiday calendar: if
+    the newest bar is younger than three intervals, the session is still
+    printing. A hardcoded 09:30-16:00 would claim the market is open on
+    Thanksgiving, and this file would be the last place anyone looked.
+    """
+    from callstress.connectors import build_connectors
+
+    frame = build_connectors(settings).market.intraday_candles(
+        ticker, interval=interval, period=period
+    )
+    rows = _candle_rows(frame, stamp="time")
+    last = frame.index[-1].to_pydatetime() if len(frame) else None
+    age_s = _age_seconds(last)
+    step_s = _interval_seconds(interval)
+    return {
+        "ticker": ticker.upper(),
+        "interval": interval,
+        "candles": rows,
+        "session_date": str(frame.index[-1])[:10] if len(frame) else None,
+        "last_bar_at": last.isoformat() if last else None,
+        "age_seconds": age_s,
+        # Three intervals of slack: Yahoo publishes a bar after it closes, and
+        # a thinly traded minute can be skipped entirely.
+        "live": age_s is not None and age_s < step_s * 3,
+    }
+
+
+def tape(settings: Settings, tickers: list[str]) -> dict[str, Any]:
+    """Last close and session change for each symbol, for the ticker strip.
+
+    One symbol failing is not the strip failing: a delisted or renamed ticker
+    returns an entry with `error` set, and the rest still render. A strip that
+    blanks because one name is bad is worse than one that says which name.
+    """
+    from callstress.connectors import build_connectors
+
+    market = build_connectors(settings).market
+    today = datetime.now(timezone.utc).date()
+    start = (today - timedelta(days=14)).isoformat()
+    out: list[dict[str, Any]] = []
+    for symbol in tickers:
+        try:
+            frame = market.daily_candles(symbol, start, today.isoformat())
+        except Exception as exc:  # noqa: BLE001 - one bad symbol must not kill the strip
+            log.warning("tape: %s unavailable: %s", symbol, exc)
+            out.append({"ticker": symbol.upper(), "error": str(exc)[:160]})
+            continue
+        if len(frame) < 2:
+            out.append({"ticker": symbol.upper(), "error": "fewer than two sessions"})
+            continue
+        last = float(frame["close"].iloc[-1])
+        prev = float(frame["close"].iloc[-2])
+        out.append(
+            {
+                "ticker": symbol.upper(),
+                "last": round(last, 2),
+                "change": round(last - prev, 2),
+                "change_pct": round((last / prev - 1.0) * 100.0, 2) if prev else None,
+                "as_of": str(frame.index[-1])[:10],
+            }
+        )
+    return {"quotes": out, "fetched_at": datetime.now(timezone.utc).isoformat()}
+
+
+def _candle_rows(frame: pd.DataFrame, *, stamp: str) -> list[dict[str, Any]]:
+    """OHLCV frame to the wire shape, one dict per bar.
+
+    Columns are pulled out as numpy arrays and zipped rather than walked with
+    iterrows: iterrows boxes every row as a Series, which costs more than the
+    whole request and makes each cell a Series to the type checker.
+    """
+    cut = 10 if stamp == "date" else 19
+    index = [str(i)[:cut] for i in frame.index]
+    o, h, low, c = (frame[k].to_numpy(dtype=float) for k in ("open", "high", "low", "close"))
+    vol = frame["volume"].to_numpy(dtype=float)
+    return [
+        {
+            "t": index[i],
+            "o": round(float(o[i]), 4),
+            "h": round(float(h[i]), 4),
+            "l": round(float(low[i]), 4),
+            "c": round(float(c[i]), 4),
+            "v": None if not np.isfinite(vol[i]) else int(vol[i]),
+        }
+        for i in range(len(index))
+    ]
+
+
+def _age_seconds(last: datetime | None) -> float | None:
+    """Seconds since the last bar, in exchange-local terms.
+
+    The index is already New York wall-clock with the zone dropped, so it is
+    compared against New York wall-clock now rather than UTC.
+    """
+    if last is None:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+
+        now = datetime.now(ZoneInfo("America/New_York")).replace(tzinfo=None)
+    except Exception:  # pragma: no cover - tzdata missing on a bare system
+        return None
+    return round((now - last).total_seconds(), 1)
+
+
+def _interval_seconds(interval: str) -> float:
+    unit = interval[-1]
+    try:
+        size = float(interval[:-1])
+    except ValueError:
+        return 300.0
+    return size * {"m": 60.0, "h": 3600.0, "d": 86400.0}.get(unit, 60.0)
+
+
+# --------------------------------------------------------------------------- #
+# live microphone
+# --------------------------------------------------------------------------- #
+def transcribe_samples(
+    samples: np.ndarray, settings: Settings, label: str = "live"
+) -> dict[str, Any]:
+    """Run the real ASR connector over an in-memory buffer.
+
+    Goes through the connector rather than the model so the platform keeps
+    one model and one content-hash cache, which is the property api.py
+    promises. A live chunk is unique content, so it misses the cache and is
+    transcribed; replaying the identical buffer hits it.
+    """
+    import hashlib
+
+    from callstress.connectors import build_connectors
+    from callstress.models import AudioClip
+
+    buf = np.ascontiguousarray(samples, dtype=np.float32)
+    clip = AudioClip(
+        samples=buf,
+        sample_rate=16_000,
+        path=f"<{label}>",
+        sha256=hashlib.sha256(buf.tobytes()).hexdigest(),
+    )
+    transcript = build_connectors(settings).asr.transcribe(clip)
+    text = " ".join(u.text.strip() for u in transcript.utterances).strip()
+    return {
+        "text": text,
+        "model": transcript.model,
+        "language": transcript.language,
+        "duration_s": round(clip.duration, 2),
+        "utterances": [
+            {"start": round(u.start, 2), "end": round(u.end, 2), "text": u.text}
             for u in transcript.utterances
         ],
     }

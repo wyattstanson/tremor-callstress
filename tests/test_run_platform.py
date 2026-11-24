@@ -121,3 +121,106 @@ class TestNpmCommand:
         from run_platform import npm_command
 
         assert all(isinstance(a, str) for a in npm_command("dev", 3000, windows=True))
+
+
+class TestBakedApiOrigin:
+    """Next evaluates rewrites() during `next build` and freezes the result
+    in .next/routes-manifest.json. Setting TREMOR_API when starting
+    `next start` changes nothing, so a --prod run on a non-default port
+    proxies to whatever is listening on the baked one. That cost a confusing
+    round of 404s on routes the running API definitely had."""
+
+    def _manifest(self, root: Path, rewrites) -> Path:
+        import json
+
+        d = root / "web" / ".next"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "routes-manifest.json").write_text(json.dumps({"rewrites": rewrites}), "utf-8")
+        return root
+
+    def test_a_plain_list_of_rewrites_is_read(self, tmp_path):
+        from run_platform import baked_api_origin
+
+        root = self._manifest(
+            tmp_path,
+            [{"source": "/api/:path*", "destination": "http://127.0.0.1:8000/api/:path*"}],
+        )
+        assert baked_api_origin(root) == "http://127.0.0.1:8000"
+
+    def test_phased_rewrites_are_read_too(self, tmp_path):
+        """Next writes a dict of beforeFiles/afterFiles/fallback once
+        middleware or i18n is in play."""
+        from run_platform import baked_api_origin
+
+        root = self._manifest(
+            tmp_path,
+            {
+                "beforeFiles": [],
+                "afterFiles": [
+                    {"source": "/api/:path*", "destination": "http://127.0.0.1:8123/api/:path*"}
+                ],
+                "fallback": [],
+            },
+        )
+        assert baked_api_origin(root) == "http://127.0.0.1:8123"
+
+    def test_no_build_means_nothing_to_report(self, tmp_path):
+        from run_platform import baked_api_origin
+
+        assert baked_api_origin(tmp_path) is None
+
+    def test_an_unreadable_manifest_is_not_fatal(self, tmp_path):
+        from run_platform import baked_api_origin
+
+        d = tmp_path / "web" / ".next"
+        d.mkdir(parents=True)
+        (d / "routes-manifest.json").write_text("{not json", encoding="utf-8")
+        assert baked_api_origin(tmp_path) is None
+
+    def test_a_manifest_without_an_api_rewrite_reports_nothing(self, tmp_path):
+        from run_platform import baked_api_origin
+
+        root = self._manifest(tmp_path, [{"source": "/x", "destination": "/y"}])
+        assert baked_api_origin(root) is None
+
+
+class TestPortMismatchIsNamed:
+    def _ready(self, root: Path, baked_port: int) -> Path:
+        import json
+
+        (root / "out_real").mkdir(parents=True, exist_ok=True)
+        (root / "out_real" / "merged.csv").write_text("composite\n", encoding="utf-8")
+        nxt = root / "web" / ".next"
+        nxt.mkdir(parents=True, exist_ok=True)
+        (root / "web" / "node_modules").mkdir(parents=True, exist_ok=True)
+        (nxt / "routes-manifest.json").write_text(
+            json.dumps(
+                {
+                    "rewrites": [
+                        {
+                            "source": "/api/:path*",
+                            "destination": f"http://127.0.0.1:{baked_port}/api/:path*",
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+        return root
+
+    def test_a_matching_port_is_silent(self, tmp_path):
+        assert preflight(self._ready(tmp_path, 8000), prod=True, api_port=8000) == []
+
+    def test_a_mismatch_names_both_ports_and_the_rebuild(self, tmp_path):
+        problems = preflight(self._ready(tmp_path, 8000), prod=True, api_port=8060)
+        assert len(problems) == 1
+        assert "8000" in problems[0].what and "8060" in problems[0].what
+        assert "npm run build" in problems[0].fix
+
+    def test_the_check_is_skipped_without_prod(self, tmp_path):
+        """`next dev` evaluates rewrites() at start, so the env var works
+        there and the mismatch cannot happen."""
+        assert preflight(self._ready(tmp_path, 8000), prod=False, api_port=8060) == []
+
+    def test_no_api_port_means_no_opinion(self, tmp_path):
+        assert preflight(self._ready(tmp_path, 8000), prod=True) == []
