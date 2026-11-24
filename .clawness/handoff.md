@@ -11,9 +11,10 @@ Last three commits: `15f318a` platform, `10cc522` market view, `6d69914`
 report calls section. Branch `main`, nothing uncommitted, nothing pushed (the
 repo has no remote).
 
-**Run it** — two terminals from the project root:
-`python -m uvicorn platform_api.api:app --port 8000`
-then `cd web && npm run dev`, open http://localhost:3000.
+**Run it** — `python scripts/run_platform.py` from the project root (after
+`cd web && npm install` once), then http://localhost:3000. Add `--prod` if the
+page sticks on "Loading the panel…": some embedded browsers block the dev
+server's hot-reload websocket and Next never finishes hydrating.
 
 **The audio path is parked, by the user's decision (2026-11-24).** The gating
 unknown was checked and is written up in `ENGINE.md`: the Fiscal.ai audio URLs
@@ -36,11 +37,7 @@ Unreproduced and unexplained; if it recurs, capture the full traceback before
 re-running, because a clean rerun destroys the evidence.
 
 **Open questions.** Gate A stays unapproved (32 calls clears the correlation
-floor, nowhere near the 200-400 a fitted model needs) — the user's call.
-Minor and unresolved: `out_synthetic/` is untracked and not in `.gitignore`
-unlike `out/`; `extract_roster` misparses the synthetic handoff line into a
-junk roster entry "Chief Executive Officer" (harmless today, 0 spans captured,
-CEO still resolves by full name); and `pipeline.py:348` has a latent
-`sorted()` over a set that can hold `None`, never yet fired.
+floor, nowhere near the 200-400 a fitted model needs) - the user's call. The
+three minor defects that used to sit here are fixed in `4ef748a`.
 
 **Autostart:** no

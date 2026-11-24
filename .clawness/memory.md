@@ -17,3 +17,4 @@
 - `next dev` HMR socket is blocked in the preview pane and hydration stalls; verify the web UI with `next start`.
 - node --test runs .ts natively on Node 24; tsconfig needs allowImportingTsExtensions for the .ts import.
 - npx-spawned dev servers outlive TaskStop and keep the port; start the next one on a new port.
+- npm is npm.cmd on Windows; Popen needs ["cmd","/c","npm",...] or CreateProcess raises FileNotFoundError.
