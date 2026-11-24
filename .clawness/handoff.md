@@ -22,6 +22,15 @@ build task, and it is gated on one unknown that must be checked first: call
 expires, or redirects. That answer decides how much of the fetcher exists. Do
 not build before checking. Costs Firecrawl credits.
 
+**One unexplained failure, worth watching.** A single full-suite run on
+2026-11-24 produced 4 failures in `tests/test_language.py`
+`TestFinBertLabelOrdering` and took 100s instead of ~29s. Three full runs
+since: 449 pass. Two hypotheses were tested and both disproven — a cache-key
+collision in `.cache/test-finbert` (those tests write zero cache entries) and
+contention with the API server (it was running during the passing runs too).
+Unreproduced and unexplained; if it recurs, capture the full traceback before
+re-running, because a clean rerun destroys the evidence.
+
 **Open questions.** Gate A stays unapproved (32 calls clears the correlation
 floor, nowhere near the 200-400 a fitted model needs) — the user's call.
 Minor and unresolved: `out_synthetic/` is untracked and not in `.gitignore`
