@@ -440,3 +440,52 @@ class TestProvenanceInDiagnostics:
         transcript.record.call_id = "y_q1"
         frame = results_to_frame([audio, transcript])
         assert set(frame["input_path"]) == {"audio", "transcript"}
+
+
+# --------------------------------------------------------------------------- #
+# roster parsing: a title is not a person
+# --------------------------------------------------------------------------- #
+class TestRosterRejectsTitles:
+    """The handoff line introduced a parse artifact.
+
+    "I will now turn the call over to Jane Harper, Chief Executive Officer"
+    matches the title-first pattern with the TITLE captured as the name, so the
+    roster gained an entry literally called "Chief Executive Officer".
+    """
+
+    def _roster(self, *texts: str):
+        from callstress.diarize import extract_roster
+
+        t = Transcript(
+            utterances=[
+                Utterance(start=i * 5.0, end=i * 5.0 + 4.0, text=x)
+                for i, x in enumerate(texts)
+            ],
+            duration=len(texts) * 5.0,
+        )
+        return extract_roster(t, intro_fraction=1.0)
+
+    def test_a_handoff_line_does_not_create_a_title_shaped_person(self):
+        names = [r.name for r in self._roster(
+            "Joining us today are Jane Harper, Chief Executive Officer, and "
+            "Mark Delgado, Chief Financial Officer.",
+            "I will now turn the call over to Jane Harper, Chief Executive Officer.",
+        )]
+        assert "Chief Executive Officer" not in names
+        assert "Jane Harper" in names
+
+    def test_the_real_people_still_resolve(self):
+        roster = self._roster(
+            "Joining us today are Jane Harper, Chief Executive Officer, and "
+            "Mark Delgado, Chief Financial Officer."
+        )
+        assert {r.name for r in roster} == {"Jane Harper", "Mark Delgado"}
+        assert [r.name for r in roster if r.is_ceo] == ["Jane Harper"]
+
+    def test_a_surname_that_is_also_a_role_word_survives(self):
+        """Rejecting any name containing a role word would lose real people;
+        only an all-role-word capture is an artifact."""
+        names = [r.name for r in self._roster(
+            "Joining us today are Priya Head, Chief Executive Officer."
+        )]
+        assert "Priya Head" in names

@@ -344,9 +344,19 @@ def analyze_transcript_call(
             # The within-call design needs the same person in both sections, so
             # there is no baseline to difference against and the call is
             # excluded rather than silently compared against another speaker.
+            # `u.speaker` is None on any prepared turn the source left
+            # unattributed, and sorted() raises TypeError comparing None to a
+            # string. It has never fired because every transcript so far names
+            # its prepared speakers, but it would crash exactly on the calls
+            # this branch exists to explain.
             others = sorted(
-                {u.speaker for u in t.utterances
-                 if u.section is Section.PREPARED and u.speaker not in {"operator", "analyst"}}
+                {
+                    u.speaker
+                    for u in t.utterances
+                    if u.section is Section.PREPARED
+                    and u.speaker
+                    and u.speaker not in {"operator", "analyst"}
+                }
             )
             warnings.append(
                 f"{ceo} delivered no prepared remarks on this call ({len(qa_utts)} Q&A "

@@ -348,14 +348,20 @@ content-hash cache and one set of settings with the research. Transcribing a
 call the study has already seen returns in milliseconds because it is a cache
 hit, not a second inference.
 
-Run the API and the app in two terminals, from the project root:
+One command, from the project root (after `cd web && npm install` once):
 
 ```
-python -m uvicorn platform_api.api:app --port 8000
-cd web && npm install && npm run dev
+python scripts/run_platform.py
 ```
 
-Then open http://localhost:3000. A dock switches between four views: the
+It preflights first — a missing study or a missing `npm install` both show up
+as a blank page several seconds in, so they are reported as a named problem
+and the command that fixes them, before anything starts. Ctrl+C stops both.
+
+Then open http://localhost:3000. Add `--prod` to serve a built app instead of
+the dev server: some embedded browsers block the hot-reload websocket and Next
+then never finishes hydrating, leaving the page on its loading state. Ports
+are `--api-port` and `--web-port`. A dock switches between four views: the
 verdict with its caveats and the predictive test, the ranked calls, live
 transcription of an uploaded recording, and a live probe of all five model
 boundaries. Views are addressable by hash (`#calls`, `#live`, `#health`).

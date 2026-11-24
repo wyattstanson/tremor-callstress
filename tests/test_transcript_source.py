@@ -286,3 +286,39 @@ class TestCEOWithNoPreparedRemarks:
         assert res.n_prepared == 0 and res.n_qa > 10
         assert any("delivered no prepared remarks" in w for w in res.warnings)
         assert any("excluded rather than differenced" in w for w in res.warnings)
+
+    def test_an_unattributed_prepared_turn_does_not_crash_the_warning(self, monkeypatch):
+        """The warning names who DID present, built by sorting the prepared
+        speakers. A turn the source left unattributed puts None in that set,
+        and sorted() raises TypeError comparing None to a string — on exactly
+        the calls this branch exists to explain."""
+        from callstress.config import Settings
+        from callstress.connectors import build_connectors
+        from callstress.models import CallRecord, CallTiming, Section
+        from callstress.pipeline import analyze_transcript_call
+        from datetime import date
+        import callstress.transcript_source as ts
+
+        src = Path("data/transcripts/jpm_q2-2026.json")
+        if not src.exists():
+            pytest.skip("JPM transcript fixture not present")
+
+        doctored = load_transcript(src)
+        blanked = False
+        for u in doctored.transcript.utterances:
+            if u.section is Section.PREPARED and u.speaker not in {"operator", "analyst"}:
+                u.speaker = None
+                blanked = True
+                break
+        assert blanked, "fixture has no attributed prepared turn to blank"
+        monkeypatch.setattr(ts, "load_transcript", lambda *a, **k: doctored)
+
+        rec = CallRecord(
+            call_id="jpm_q2-2026", ticker="JPM", company="JPM",
+            call_date=date(2026, 7, 14), timing=CallTiming.BEFORE_OPEN,
+        )
+        res = analyze_transcript_call(
+            rec, src, build_connectors(Settings.load()), Settings.load()
+        )
+        assert any("delivered no prepared remarks" in w for w in res.warnings)
+        assert res.usable is False

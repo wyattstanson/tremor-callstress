@@ -92,6 +92,20 @@ _PREPARED_INTRO_HANDOFF = re.compile(
     re.IGNORECASE,
 )
 
+# Words that appear in job titles rather than in people's names. Used only to
+# reject a capture whose every word is one of these; a name needs just one
+# ordinary word to survive, so real surnames like Head or Chambers are safe.
+_ROLE_WORDS = frozenset(
+    {
+        "chief", "executive", "officer", "president", "vice", "director",
+        "chairman", "chairwoman", "chair", "treasurer", "counsel", "secretary",
+        "head", "senior", "founder", "partner", "relations", "investor",
+        "operating", "financial", "technology", "marketing", "general",
+        "managing", "deputy", "interim", "global", "corporate", "and", "of",
+        "the",
+    }
+)
+
 # Titles that identify the chief executive in an introduction.
 _CEO_TITLES = [
     r"chief executive officer",
@@ -247,6 +261,14 @@ def extract_roster(transcript: Transcript, intro_fraction: float = 0.15) -> list
         if not name or len(name.split()) < 2 or len(title) < 3:
             return
         if name.lower() in {"good morning", "good afternoon", "thank you"}:
+            return
+        # A "name" whose every word is a role word is a parse artifact, not a
+        # person. "I'll turn the call over to Jane Harper, Chief Executive
+        # Officer" matches title-first with the title captured as the name,
+        # yielding a roster entry called "Chief Executive Officer". Requiring
+        # only SOME word to be non-role keeps real surnames like Head, Partner
+        # or Chambers, which an outright role-word ban would throw away.
+        if all(w.strip(" ,.").lower() in _ROLE_WORDS for w in name.split()):
             return
         is_ceo = _any_match(title, _CEO_TITLES) is not None
         prior = found.get(name)

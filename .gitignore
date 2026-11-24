@@ -11,3 +11,4 @@ data/audio/*
 data/calls_synthetic.csv
 logs/
 out/
+out_synthetic/
