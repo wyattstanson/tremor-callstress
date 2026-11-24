@@ -74,6 +74,11 @@ class CallRow:
     call_id: str
     ticker: str
     call_date: str
+    # The trading day the market could first react. Not the call date: an
+    # after-close call moves the event to the next session, and charting the
+    # call date instead would put the marker a day before the move it explains.
+    event_day: str
+    timing: str
     composite: float
     channels: dict[str, float]
     n_features_used: int
@@ -189,6 +194,8 @@ def load_panel(out_dir: str | Path) -> PanelSnapshot:
                 call_id=str(call_id),
                 ticker=str(r.get("ticker", "")),
                 call_date=str(r.get("call_date", "")),
+                event_day=str(r.get("event_day", "") or r.get("call_date", "")),
+                timing=str(r.get("timing", "")),
                 composite=float(r["composite"]),
                 channels={c: float(r[c]) for c in channel_cols if pd.notna(r[c])},
                 n_features_used=int(r.get("n_features_used", 0) or 0),

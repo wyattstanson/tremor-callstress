@@ -6,12 +6,14 @@ import {
   CallsIcon,
   HealthIcon,
   LiveIcon,
+  MarketIcon,
   VerdictIcon,
   Voiceprint,
 } from "@/components/Icons";
 import CallsView from "@/components/views/CallsView";
 import HealthView from "@/components/views/HealthView";
 import LiveView from "@/components/views/LiveView";
+import MarketView from "@/components/views/MarketView";
 import VerdictView from "@/components/views/VerdictView";
 import { ApiError, getPanel, type Panel } from "@/lib/api";
 
@@ -19,6 +21,7 @@ const APPS: DockApp[] = [
   { id: "verdict", label: "Verdict", icon: <VerdictIcon /> },
   { id: "calls", label: "Calls", icon: <CallsIcon /> },
   { id: "live", label: "Live transcription", icon: <LiveIcon /> },
+  { id: "market", label: "Market", icon: <MarketIcon /> },
   { id: "health", label: "Stack", icon: <HealthIcon /> },
 ];
 
@@ -115,6 +118,7 @@ export default function Home() {
         {panel && view === "verdict" ? <VerdictView panel={panel} /> : null}
         {panel && view === "calls" ? <CallsView panel={panel} /> : null}
         {view === "live" ? <LiveView /> : null}
+        {panel && view === "market" ? <MarketView panel={panel} /> : null}
         {view === "health" ? <HealthView /> : null}
       </main>
 

@@ -36,6 +36,8 @@ def _write_study(root: Path, *, n: int = 4, with_summary: bool = True) -> Path:
             "n_features_used": [10, 10, 10, 10][:n],
             "ticker": ["AAA", "BBB", "AAA", "CCC"][:n],
             "call_date": ["2026-01-05", "2026-02-05", "2026-03-05", "2026-04-05"][:n],
+            "event_day": ["2026-01-06", "2026-02-05", "2026-03-06", "2026-04-05"][:n],
+            "timing": ["after_close", "before_open", "after_close", "before_open"][:n],
             "car_0_1": [0.01, -0.02, 0.005, None][:n],
             "car_pre": [0.001, 0.002, -0.001, 0.0][:n],
         },
@@ -256,3 +258,29 @@ class TestRoutes:
         from platform_api import api
 
         assert "*" not in api.ALLOWED_ORIGINS
+
+
+class TestEventDay:
+    """The chart marks the day the market could first react, not the call date."""
+
+    def test_an_after_close_call_reports_the_next_session(self, study):
+        rows = {r.call_id: r for r in service.load_panel(study).rows}
+        assert rows["call_0"].timing == "after_close"
+        assert rows["call_0"].call_date == "2026-01-05"
+        assert rows["call_0"].event_day == "2026-01-06"
+
+    def test_a_before_open_call_reacts_the_same_day(self, study):
+        rows = {r.call_id: r for r in service.load_panel(study).rows}
+        assert rows["call_1"].timing == "before_open"
+        assert rows["call_1"].event_day == rows["call_1"].call_date
+
+    def test_a_panel_without_an_event_day_falls_back_to_the_call_date(self, tmp_path):
+        """Older runs predate the column; the marker should still land somewhere
+        defensible rather than on an empty string."""
+        import pandas as pd
+
+        out = _write_study(tmp_path)
+        merged = pd.read_csv(out / "merged.csv", index_col=0).drop(columns=["event_day"])
+        merged.to_csv(out / "merged.csv")
+        row = service.load_panel(out).rows[0]
+        assert row.event_day == row.call_date

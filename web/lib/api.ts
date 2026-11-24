@@ -22,6 +22,10 @@ export interface CallRow {
   call_id: string;
   ticker: string;
   call_date: string;
+  /** Trading day the market could first react; an after-close call shifts to
+   *  the next session, so this is not always call_date. */
+  event_day: string;
+  timing: string;
   composite: number;
   channels: Record<string, number>;
   n_features_used: number;
