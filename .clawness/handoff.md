@@ -15,12 +15,16 @@ repo has no remote).
 `python -m uvicorn platform_api.api:app --port 8000`
 then `cd web && npm run dev`, open http://localhost:3000.
 
-**Next action.** The audio ingest designed in `ENGINE.md` is still the open
-build task, and it is gated on one unknown that must be checked first: call
-`events/ir-events` for one ticker via `alexandria_library_read`, take a single
-`role: "audio"` URL, and fetch it by hand to see whether it needs a key,
-expires, or redirects. That answer decides how much of the fetcher exists. Do
-not build before checking. Costs Firecrawl credits.
+**The audio path is parked, by the user's decision (2026-11-24).** The gating
+unknown was checked and is written up in `ENGINE.md`: the Fiscal.ai audio URLs
+are stable and unsigned, but fetching the bytes returns
+`{"errors":[{"message":"Missing api key"}]}` and needs a paid Fiscal.ai
+subscription the project does not have. Do not build the fetcher and do not
+re-run the `ir-events` check — it costs credits and the answer is recorded.
+
+**Next action.** None outstanding. The three small items under open questions
+are the only known work left; pick one up if asked, otherwise wait for the
+user.
 
 **One unexplained failure, worth watching.** A single full-suite run on
 2026-11-24 produced 4 failures in `tests/test_language.py`
@@ -39,4 +43,4 @@ junk roster entry "Chief Executive Officer" (harmless today, 0 spans captured,
 CEO still resolves by full name); and `pipeline.py:348` has a latent
 `sorted()` over a set that can hold `None`, never yet fired.
 
-**Autostart:** yes
+**Autostart:** no
