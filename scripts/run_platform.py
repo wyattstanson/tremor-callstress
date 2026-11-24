@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -73,7 +74,27 @@ def baked_api_origin(root: Path = ROOT) -> str | None:
     return None
 
 
-def preflight(root: Path = ROOT, *, prod: bool = False, api_port: int | None = None) -> list[Problem]:
+def port_in_use(port: int, host: str = "127.0.0.1", timeout: float = 0.35) -> bool:
+    """Whether something is already listening on `port`.
+
+    Connects rather than binds. A bind test looks like the obvious check and
+    is wrong here: Next listens on `::` with dual-stack, so a successful bind
+    to 127.0.0.1 proves nothing on Windows, and SO_REUSEADDR makes a bind
+    succeed against a socket in TIME_WAIT. If a connection is accepted,
+    something is there — which is the question being asked.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(timeout)
+        return probe.connect_ex((host, port)) == 0
+
+
+def preflight(
+    root: Path = ROOT,
+    *,
+    prod: bool = False,
+    api_port: int | None = None,
+    web_port: int | None = None,
+) -> list[Problem]:
     """Everything that would otherwise fail as a blank page.
 
     Pure and path-driven so it can be tested without starting a server.
@@ -106,6 +127,20 @@ def preflight(root: Path = ROOT, *, prod: bool = False, api_port: int | None = N
         problems.append(
             Problem("npm is not on PATH", "install Node.js 20 or newer"),
         )
+    # Checked last, because a busy port is usually the launcher's own last
+    # run rather than a broken checkout, and the other problems are the ones
+    # a new reader hits first.
+    for label, port in (("API", api_port), ("web", web_port)):
+        if port is not None and port_in_use(port):
+            problems.append(
+                Problem(
+                    f"something is already listening on port {port}, so the "
+                    f"{label} cannot start there",
+                    f"stop it, or pick another port with "
+                    f"--{'api' if label == 'API' else 'web'}-port. To see what "
+                    f"holds it: netstat -ano | findstr :{port}",
+                )
+            )
     if prod and api_port is not None:
         baked = baked_api_origin(root)
         want = f"http://127.0.0.1:{api_port}"
@@ -132,6 +167,12 @@ def npm_command(script: str, port: int, *, windows: bool | None = None) -> list[
     execute one: a bare ["npm", ...] raises FileNotFoundError. Routing through
     `cmd /c` fixes it while keeping the arguments a list, so nothing is passed
     through a shell string where a path with spaces could be re-split.
+
+    The package.json scripts deliberately carry no port of their own. They
+    used to say `next start --port 3000`, so this appended a second one and
+    the real command read `next start --port 3000 --port 3050`. Next takes
+    the last, so it worked by luck rather than by design, and the error
+    output named a port the launcher had not chosen.
     """
     if windows is None:
         windows = os.name == "nt"
@@ -175,7 +216,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--web-port", type=int, default=WEB_PORT_DEFAULT)
     args = ap.parse_args(argv)
 
-    problems = preflight(prod=args.prod, api_port=args.api_port)
+    problems = preflight(
+        prod=args.prod, api_port=args.api_port, web_port=args.web_port
+    )
     if problems:
         print("Cannot start the platform:\n")
         print("\n".join(p.line() for p in problems))

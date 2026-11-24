@@ -184,6 +184,20 @@ class TestBakedApiOrigin:
         assert baked_api_origin(root) is None
 
 
+def _free_port() -> int:
+    """A port nothing is listening on.
+
+    Needed because preflight now also checks whether a port is occupied, so
+    a test that hardcodes 8000 starts failing the moment the launcher is
+    running on this machine — which it usually is.
+    """
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
 class TestPortMismatchIsNamed:
     def _ready(self, root: Path, baked_port: int) -> Path:
         import json
@@ -209,18 +223,115 @@ class TestPortMismatchIsNamed:
         return root
 
     def test_a_matching_port_is_silent(self, tmp_path):
-        assert preflight(self._ready(tmp_path, 8000), prod=True, api_port=8000) == []
+        port = _free_port()
+        assert preflight(self._ready(tmp_path, port), prod=True, api_port=port) == []
 
     def test_a_mismatch_names_both_ports_and_the_rebuild(self, tmp_path):
-        problems = preflight(self._ready(tmp_path, 8000), prod=True, api_port=8060)
+        baked, wanted = _free_port(), _free_port()
+        problems = preflight(self._ready(tmp_path, baked), prod=True, api_port=wanted)
         assert len(problems) == 1
-        assert "8000" in problems[0].what and "8060" in problems[0].what
+        assert str(baked) in problems[0].what and str(wanted) in problems[0].what
         assert "npm run build" in problems[0].fix
 
     def test_the_check_is_skipped_without_prod(self, tmp_path):
         """`next dev` evaluates rewrites() at start, so the env var works
         there and the mismatch cannot happen."""
-        assert preflight(self._ready(tmp_path, 8000), prod=False, api_port=8060) == []
+        root = self._ready(tmp_path, _free_port())
+        assert preflight(root, prod=False, api_port=_free_port()) == []
 
     def test_no_api_port_means_no_opinion(self, tmp_path):
-        assert preflight(self._ready(tmp_path, 8000), prod=True) == []
+        assert preflight(self._ready(tmp_path, _free_port()), prod=True) == []
+
+
+class TestBusyPort:
+    """The failure this exists for: a second `run_platform.py --prod` while
+    the first is still up. Without the check it surfaces as a Node stack
+    trace reading `EADDRINUSE :::3000` after the API has already started,
+    which then gets torn down again."""
+
+    @staticmethod
+    def _listening():
+        """A real socket, because the point is detecting a real listener."""
+        import socket
+
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        return s, s.getsockname()[1]
+
+    def test_a_listening_socket_is_detected(self):
+        from run_platform import port_in_use
+
+        sock, port = self._listening()
+        try:
+            assert port_in_use(port) is True
+        finally:
+            sock.close()
+
+    def test_a_closed_port_is_free(self):
+        from run_platform import port_in_use
+
+        assert port_in_use(_free_port()) is False
+
+    def test_the_problem_names_the_port_and_how_to_find_the_holder(self, tmp_path):
+        (tmp_path / "out_real").mkdir(parents=True)
+        (tmp_path / "out_real" / "merged.csv").write_text("composite\n", encoding="utf-8")
+        (tmp_path / "web" / "node_modules").mkdir(parents=True)
+
+        sock, port = self._listening()
+        try:
+            problems = preflight(tmp_path, web_port=port)
+        finally:
+            sock.close()
+        assert len(problems) == 1
+        assert str(port) in problems[0].what
+        assert "netstat" in problems[0].fix and "--web-port" in problems[0].fix
+
+    def test_both_ports_are_reported_rather_than_just_the_first(self, tmp_path):
+        (tmp_path / "out_real").mkdir(parents=True)
+        (tmp_path / "out_real" / "merged.csv").write_text("composite\n", encoding="utf-8")
+        (tmp_path / "web" / "node_modules").mkdir(parents=True)
+
+        a, port_a = self._listening()
+        b, port_b = self._listening()
+        try:
+            problems = preflight(tmp_path, api_port=port_a, web_port=port_b)
+        finally:
+            a.close()
+            b.close()
+        assert len(problems) == 2
+        assert "--api-port" in problems[0].fix
+        assert "--web-port" in problems[1].fix
+
+    def test_free_ports_are_silent(self, tmp_path):
+        (tmp_path / "out_real").mkdir(parents=True)
+        (tmp_path / "out_real" / "merged.csv").write_text("composite\n", encoding="utf-8")
+        (tmp_path / "web" / "node_modules").mkdir(parents=True)
+        assert preflight(tmp_path, api_port=_free_port(), web_port=_free_port()) == []
+
+
+class TestTheScriptsCarryNoPortOfTheirOwn:
+    """package.json used to say `next start --port 3000`, and npm_command
+    appends its own, so the real command was `--port 3000 --port 3050`. Next
+    takes the last, so it worked by luck and the error output named a port
+    the launcher never chose."""
+
+    def test_the_npm_scripts_do_not_hardcode_a_port(self):
+        import json
+
+        pkg = json.loads(
+            (Path(__file__).resolve().parent.parent / "web" / "package.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for name in ("dev", "start"):
+            assert "--port" not in pkg["scripts"][name], (
+                f"web/package.json {name} hardcodes a port; the launcher passes one"
+            )
+
+    def test_the_launcher_passes_exactly_one_port(self):
+        from run_platform import npm_command
+
+        argv = npm_command("start", 3050, windows=False)
+        assert argv.count("--port") == 1
+        assert argv[argv.index("--port") + 1] == "3050"
