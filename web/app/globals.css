@@ -617,21 +617,52 @@ tr.placebo td {
   .feed__line { grid-template-columns: 4.5rem 1fr; }
 }
 
-/* ---------- market terminal ----------
-   A dense, keyboard-first panel grid in the spirit of a trading terminal:
-   everything monospaced and tabulated, a command line that takes a ticker,
-   function keys along the bottom.
 
-   It stays in Tremor's palette rather than going Bloomberg amber-on-black.
-   The system already specifies a near-black terminal canvas and mono numerals
-   for every measured quantity, so the terminal idiom is a tighter expression
-   of the design system, not a departure from it. The one cyan accent marks
-   what is live, exactly as elsewhere. */
+/* ---------- market terminal ----------
+   Amber on black, the way a trading terminal has looked since the phosphor
+   ones. Dense, monospaced, keyboard-first.
+
+   THE AMBER IS SCOPED, NOT GLOBAL. `.term` redefines Tremor's surface, ink
+   and border tokens for its own subtree only, so everything nested inherits
+   the terminal palette — including PriceChart, whose SVG reads those same
+   variables and turns amber without knowing the terminal exists. Outside this
+   block the app stays on the system's cyan.
+
+   WHAT STAYS: --market-up / --market-down and the stress ramp are deliberately
+   NOT overridden. They carry meaning — a price direction, a vocal stress band
+   — and recolouring them amber would throw that away for the sake of a look.
+   Real terminals do the same: the chrome is amber, the ticks are green and red.
+
+   DARK IN BOTH THEMES. A terminal is a single-look surface; an amber-on-white
+   terminal is nobody's idea of one. This is the one place in the app that
+   ignores the Daylight theme, by choice rather than omission.
+
+   Contrast measured against the terminal's own backgrounds, not assumed:
+   #ffa028 is 8.9-9.8:1, #ffb340 10.1-11.2:1, #c8821f 5.7-6.3:1. */
 .term {
+  --term-amber: #ffa028;
+  --term-bright: #ffb340;
+  --term-dim: #c8821f;
+
+  --surface-base: #08090b;
+  --surface-panel: #0d0e11;
+  --surface-raised: #15161a;
+  --surface-overlay: #1b1a16;
+  --border-subtle: #2b1d08;
+  --border-strong: #4a3310;
+  --ink-hi: var(--term-bright);
+  --ink-mid: var(--term-amber);
+  --ink-lo: var(--term-dim);
+  --brand: var(--term-amber);
+  --brand-text: var(--term-bright);
+  --brand-muted: #2e1f06;
+  --focus: var(--term-bright);
+
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  color: var(--ink-mid);
   display: grid;
   grid-template-rows: auto 1fr auto;
   gap: 1px;
@@ -640,6 +671,16 @@ tr.placebo td {
   border-radius: var(--radius-sm);
   overflow: hidden;
   min-height: 34rem;
+  /* The faint scanline wash of a phosphor display. Two pixels of amber at 3%
+     is texture, not decoration, and it disappears entirely under
+     prefers-contrast or reduced transparency. */
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 160, 40, 0.028) 0px,
+    rgba(255, 160, 40, 0.028) 1px,
+    transparent 1px,
+    transparent 3px
+  );
 }
 
 /* command line */
@@ -649,11 +690,13 @@ tr.placebo td {
   gap: var(--space-3);
   background: var(--surface-raised);
   padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-strong);
 }
 .term__prompt {
-  color: var(--brand-text);
+  color: var(--term-bright);
   font-weight: 600;
   flex: none;
+  text-shadow: 0 0 8px rgba(255, 160, 40, 0.35);
 }
 .term__input {
   flex: 1;
@@ -661,20 +704,19 @@ tr.placebo td {
   background: transparent;
   border: none;
   outline: none;
-  color: var(--ink-hi);
+  color: var(--term-bright);
   font: inherit;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  caret-color: var(--term-amber);
 }
 .term__input::placeholder {
-  color: var(--ink-lo);
+  color: var(--term-dim);
   text-transform: none;
   letter-spacing: normal;
+  opacity: 0.8;
 }
-.term__clock {
-  color: var(--ink-lo);
-  flex: none;
-}
+.term__clock { color: var(--term-dim); flex: none; }
 
 /* panel grid */
 .term__body {
@@ -690,18 +732,14 @@ tr.placebo td {
   min-width: 0;
   overflow: auto;
 }
-.term__pane--center {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
+.term__pane--center { display: flex; flex-direction: column; gap: var(--space-3); }
 .term__head {
-  color: var(--ink-lo);
-  letter-spacing: 0.12em;
+  color: var(--term-amber);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 0.6875rem;
   font-weight: 600;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-strong);
   padding-bottom: 6px;
   margin-bottom: var(--space-3);
   position: sticky;
@@ -715,28 +753,26 @@ tr.placebo td {
   grid-template-columns: 1fr auto;
   gap: var(--space-3);
   padding: 3px var(--space-2);
-  border-radius: 3px;
   cursor: pointer;
-  color: var(--ink-mid);
+  color: var(--term-dim);
   border: 1px solid transparent;
   width: 100%;
   background: none;
   font: inherit;
   text-align: left;
 }
-.term__row:hover {
-  background: var(--surface-raised);
-  color: var(--ink-hi);
-}
+.term__row:hover { background: var(--surface-raised); color: var(--term-bright); }
 .term__row[aria-selected="true"] {
-  background: var(--brand-muted);
-  border-color: var(--brand);
-  color: var(--ink-hi);
-}
-.term__tick {
+  background: var(--term-amber);
+  border-color: var(--term-bright);
+  color: #140c00;
   font-weight: 600;
-  letter-spacing: 0.04em;
 }
+/* On the selected row the fill IS amber, so the band colour would vanish into
+   it. Inverting to the dark ink keeps the row legible; the band still reads
+   from its position in the list and from the readout pane. */
+.term__row[aria-selected="true"] span { color: inherit !important; }
+.term__tick { font-weight: 600; letter-spacing: 0.06em; }
 
 /* key/value readout */
 .term__kv {
@@ -745,15 +781,8 @@ tr.placebo td {
   gap: 2px var(--space-3);
   align-items: baseline;
 }
-.term__kv dt {
-  color: var(--ink-lo);
-  white-space: nowrap;
-}
-.term__kv dd {
-  margin: 0;
-  color: var(--ink-hi);
-  text-align: right;
-}
+.term__kv dt { color: var(--term-dim); white-space: nowrap; }
+.term__kv dd { margin: 0; color: var(--term-bright); text-align: right; }
 
 /* message log */
 .term__log {
@@ -762,20 +791,13 @@ tr.placebo td {
   gap: 2px;
   max-height: 9rem;
   overflow-y: auto;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-2);
 }
-.term__log p {
-  margin: 0;
-  color: var(--ink-mid);
-}
-.term__log .t {
-  color: var(--ink-lo);
-}
-.term__log .err {
-  color: var(--signal-miss);
-}
-.term__log .ok {
-  color: var(--signal-hit);
-}
+.term__log p { margin: 0; color: var(--term-amber); }
+.term__log .t { color: var(--term-dim); }
+.term__log .err { color: var(--market-down); }
+.term__log .ok { color: var(--market-up); }
 
 /* function keys */
 .term__fkeys {
@@ -783,24 +805,27 @@ tr.placebo td {
   flex-wrap: wrap;
   gap: var(--space-4);
   background: var(--surface-raised);
+  border-top: 1px solid var(--border-strong);
   padding: var(--space-2) var(--space-4);
-  color: var(--ink-lo);
+  color: var(--term-dim);
   font-size: 0.6875rem;
+  letter-spacing: 0.06em;
 }
-.term__fkeys b {
-  color: var(--brand-text);
-  font-weight: 600;
-}
+.term__fkeys b { color: var(--term-bright); font-weight: 600; }
 
 .term__help {
   background: var(--surface-overlay);
-  border: 1px solid var(--brand);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--term-amber);
   padding: var(--space-4);
   margin-bottom: var(--space-3);
 }
-.term__help dl {
-  margin: var(--space-2) 0 0;
+.term__help dl { margin: var(--space-2) 0 0; }
+
+/* The scanline wash is texture; drop it where the viewer has asked for
+   plainer rendering. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .term { background-image: none; }
+  .term__prompt { text-shadow: none; }
 }
 
 @media (max-width: 1023px) {
