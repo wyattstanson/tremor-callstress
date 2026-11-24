@@ -7,8 +7,8 @@ after the first screen should come away with the right impression, which for a
 small panel is "this is not evidence yet".
 
 Tremor conventions applied here:
-  dark first, with the full Daylight theme under prefers-color-scheme: light
-  every measured quantity in JetBrains Mono, so columns tabulate
+  dark first; the Daylight theme is opt-in via data-theme="light"
+  every measured quantity in IBM Plex Mono, so columns tabulate
   one accent, cyan, spent only on live or structural elements
   the five-step stress ramp for vocal stress, market tokens for price, and
     signal-hit / signal-miss for whether the call was right
@@ -35,12 +35,20 @@ from callstress.stress import FEATURE_PRIORS, PanelScores
 
 log = logging.getLogger(__name__)
 
+# The faces named in tremor.FAMILY, from the two CDNs that serve them.
+# Fontshare has Clash Display and Satoshi; Google has IBM Plex Mono. If both
+# are unreachable the fallbacks are the reader's own system faces, which is
+# why none of them is Inter.
 _FONT_LINK = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">'
     '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    '<link rel="preconnect" href="https://api.fontshare.com">'
+    '<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>'
+    '<link rel="stylesheet" href="https://api.fontshare.com/v2/css'
+    "?f%5B%5D=clash-display@500,600,700&f%5B%5D=satoshi@400,500,700"
+    '&display=swap">'
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2'
-    "?family=Urbanist:wght@600;700&family=Inter:wght@400;500;600"
-    "&family=JetBrains+Mono:wght@500;600&display=swap\">"
+    "?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap\">"
 )
 
 

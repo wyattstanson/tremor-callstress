@@ -111,17 +111,44 @@ def test_band_for_percentile_clamps_instead_of_raising(pct):
     assert tremor.band_for_percentile(pct).label in tremor.STRESS_BAND_LABELS
 
 
+#: Where the dark block ends and the opt-in light palette begins. The light
+#: theme is behind an attribute rather than prefers-color-scheme: this is a
+#: dark-first system whose market terminal is dark in every theme, and
+#: following the OS put light-theme colours on dark panels.
+LIGHT_SELECTOR = ':root[data-theme="light"]'
+
+
 def test_css_variables_define_both_themes():
     css = tremor.css_variables()
-    assert "prefers-color-scheme: light" in css
+    assert LIGHT_SELECTOR in css
     # Every token the page can reference must be defined in the resting theme.
     assert "--surface-base:" in css and "--ink-hi:" in css
+
+
+def test_the_light_theme_is_opt_in_not_the_operating_system_default():
+    """Wiring it back to the media query would reintroduce the bug it was
+    moved for: light-theme semantic colours landing on the always-dark
+    terminal, where market-up measured 4.38:1 against the panel."""
+    css = tremor.css_variables()
+    assert "prefers-color-scheme" not in css
+    assert "color-scheme: dark;" in css
+
+
+def test_the_light_block_redefines_every_colour_the_dark_one_sets():
+    """A token defined only in dark keeps its dark value under the light
+    palette, which is how a near-black surface ends up on a white page."""
+    css = tremor.css_variables()
+    dark, light = css.split(LIGHT_SELECTOR)
+    colours = {f"--{name}" for name in tremor.COLOR} | {f"--{name}" for name in tremor.SHADOW}
+    missing = {c for c in colours if f"{c}:" not in light}
+    assert not missing, f"not overridden in the light theme: {sorted(missing)}"
+    assert all(f"{c}:" in dark for c in colours)
 
 
 def test_css_variables_declare_each_token_once_per_theme():
     """A duplicated token silently wins by source order; catch it here."""
     css = tremor.css_variables()
-    dark = css.split("prefers-color-scheme: light")[0]
+    dark = css.split(LIGHT_SELECTOR)[0]
     names = re.findall(r"^\s*(--[a-z0-9-]+):", dark, flags=re.MULTILINE)
     assert len(names) == len(set(names)), "duplicate token in the dark theme"
 

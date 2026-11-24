@@ -3,6 +3,7 @@
 import type { Panel } from "@/lib/api";
 import { pct, moveClass } from "@/lib/api";
 import { Voiceprint } from "@/components/Icons";
+import { sharedReason } from "@/lib/panel";
 
 const RAMP = [
   ["stress-calm", "Calm"],
@@ -46,20 +47,25 @@ export default function VerdictView({ panel }: { panel: Panel }) {
           <h1 className="display-xl">{panel.headline}</h1>
           {panel.detail ? <p className="hero__lede">{panel.detail}</p> : null}
 
-          <div className="ramp" style={{ marginTop: "var(--space-12)" }}>
-            <div className="ramp__bar" aria-hidden="true">
-              {RAMP.map(([token]) => (
-                <span key={token} style={{ background: `var(--${token})` }} />
-              ))}
-            </div>
-            <div className="ramp__keys">
-              {RAMP.map(([token, label]) => (
-                <span key={token} className="caption" style={{ letterSpacing: "0.06em" }}>
-                  {label.toUpperCase()}
-                </span>
-              ))}
-            </div>
-          </div>
+          {/* A key, at the size of a key.
+
+              This was a full-bleed five-colour gradient bar under the
+              headline, which read as a rainbow hero and implied a measured
+              scale. It is neither: the bands are percentile bins, so every
+              panel splits into the same five groups whatever the audio
+              sounded like, and the colours only exist so the same stress
+              level looks the same on every screen. Five discrete chips say
+              that; a gradient says the opposite. */}
+          <dl className="key" aria-label="Stress band colours">
+            <dt className="key__title">Bands</dt>
+            {RAMP.map(([token, label]) => (
+              <dd key={token} className="key__item">
+                <i style={{ background: `var(--${token})` }} aria-hidden="true" />
+                {label}
+              </dd>
+            ))}
+            <dd className="key__note">percentile bins within this panel, not absolute levels</dd>
+          </dl>
         </div>
       </section>
 
@@ -198,21 +204,17 @@ export default function VerdictView({ panel }: { panel: Panel }) {
               the same speaker in both sections, so there is no baseline. This is a
               sample-selection property of real calls, not a parsing bug.
             </p>
-            <div className="grid grid--2" style={{ marginTop: "var(--space-6)" }}>
-              {panel.excluded.map((e) => (
-                <div key={e.call_id} className="card">
-                  <span className="label">{e.ticker}</span>
-                  <div className="data-md" style={{ marginTop: "var(--space-2)" }}>
-                    {e.call_id}
-                  </div>
-                  {e.ceo ? (
-                    <p className="caption" style={{ marginTop: "var(--space-2)" }}>
-                      {e.ceo} — no prepared remarks
-                    </p>
-                  ) : null}
-                </div>
-              ))}
-            </div>
+            {/* Rows, not cards — and no column that says the same thing
+                every time.
+
+                This was a two-column grid of identical rounded boxes, one
+                per exclusion, each carrying a ticker, an id and the same
+                sentence: a list wearing a card's clothes, taking a screen
+                and a half to state one rule seven times. A table fixed the
+                density and kept the repetition, which is worse, because a
+                column of identical text reads as data until you read it.
+                So the reason is a column only when the reasons differ. */}
+            <ExcludedTable rows={panel.excluded} />
           </div>
         </section>
       ) : null}
@@ -227,6 +229,58 @@ export default function VerdictView({ panel }: { panel: Panel }) {
         </div>
       </section>
     </div>
+  );
+}
+
+type Excluded = Panel["excluded"][number];
+
+/**
+ * Excluded calls, with the reason column only when it carries information.
+ *
+ * Every exclusion in this panel has the same cause, so repeating it seven
+ * times down a column is noise that looks like data. When they all agree the
+ * sentence goes under the table once; when they do not, it becomes a column
+ * and the differences are the point.
+ */
+export function ExcludedTable({ rows }: { rows: Excluded[] }) {
+  const shared = sharedReason(rows);
+
+  return (
+    <>
+      <div className="tablewrap" style={{ marginTop: "var(--space-6)" }}>
+        <table>
+          <caption className="sr-only">
+            Calls excluded from the panel, with the CEO who appeared only in Q&amp;A
+            {shared ? `. All were excluded because ${shared}` : ""}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Ticker</th>
+              <th scope="col">Call</th>
+              <th scope="col">CEO</th>
+              {shared ? null : <th scope="col">Reason</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.call_id}>
+                <td>{e.ticker}</td>
+                <td>{e.call_id}</td>
+                <td className="text">{e.ceo || "not identified"}</td>
+                {shared ? null : (
+                  <td className="text">{e.reason || "no prepared remarks"}</td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shared ? (
+        <p className="caption" style={{ marginTop: "var(--space-4)" }}>
+          All {rows.length}: {shared}.
+        </p>
+      ) : null}
+    </>
   );
 }
 

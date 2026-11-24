@@ -73,10 +73,20 @@ export default function Home() {
     <>
       <header className="masthead">
         <div className="inner masthead__row">
-          <span className="brandmark">
+          {/* The logo goes home. It was inert text, which is the first thing
+              anyone tries when they are lost in a single-page app. */}
+          <a
+            className="brandmark"
+            href="#verdict"
+            onClick={(e) => {
+              e.preventDefault();
+              select("verdict");
+            }}
+            aria-label="Tremor — back to the verdict"
+          >
             <Voiceprint />
             Tremor
-          </span>
+          </a>
           <span className="caption">
             {panel
               ? `${panel.n_calls} calls · ${panel.n_companies} companies · scored blind to the market`
@@ -104,13 +114,32 @@ export default function Home() {
           </section>
         ) : null}
 
+        {/* A skeleton of the verdict, not a spinner.
+
+            The panel is one fetch of a fixed shape, so the page already
+            knows what is coming: a headline, a lede and four statistics.
+            Drawing that outline means the layout does not jump when the
+            data lands, and the wait reads as "this screen, loading" rather
+            than "something, somewhere". The live voiceprint stays as the
+            one moving element, because it is the product's own mark. */}
         {!error && !panel ? (
-          <section className="band hero">
-            <div className="inner">
+          <section className="band hero" aria-busy="true" aria-label="Loading the panel">
+            <div className="inner hero__inner">
               <Voiceprint live />
-              <p className="note" style={{ marginTop: "var(--space-5)" }}>
-                Loading the panel…
-              </p>
+              <span className="skel skel--eyebrow" />
+              <span className="skel skel--hero" />
+              <span className="skel skel--hero skel--hero-short" />
+              <span className="skel skel--lede" />
+              <div className="strip" style={{ marginTop: "var(--space-12)" }}>
+                {[0, 1, 2, 3].map((i) => (
+                  <div className="stat" key={i}>
+                    <span className="skel skel--label" />
+                    <span className="skel skel--figure" />
+                    <span className="skel skel--line" />
+                  </div>
+                ))}
+              </div>
+              <p className="sr-only">Loading the panel…</p>
             </div>
           </section>
         ) : null}

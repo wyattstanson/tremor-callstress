@@ -22,3 +22,4 @@
 - node --test strip-only rejects TS parameter properties (constructor(readonly x)); declare fields explicitly.
 - Next bakes rewrites() into .next/routes-manifest.json at build; TREMOR_API at `next start` is ignored (run_platform preflight).
 - A grid with only grid-template-rows gets an auto column = max-content; an SVG viewBox then blows the layout out (globals.css .term).
+- web/app/tokens.css is generated from callstress/tremor.py; hand edits vanish on the next gen_web_tokens.py run.

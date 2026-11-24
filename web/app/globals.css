@@ -257,7 +257,10 @@ a {
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+  transition:
+    transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    background 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    border-color 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 .btn:active {
   transform: translateY(1px);
@@ -1182,9 +1185,12 @@ tr.placebo td {
 }
 .rec__caveat {
   margin-top: var(--space-5);
-  padding: var(--space-4) var(--space-5);
-  border-left: 2px solid var(--brand);
-  background: var(--surface-base);
+  /* No coloured left stripe. It is the standard callout tell, and a bar of
+     accent down the side of a paragraph says "notice me" without saying
+     anything; the sentence already does the work. A hairline rule above it
+     separates it from the readings it qualifies. */
+  padding: var(--space-5) 0 0;
+  border-top: 1px solid var(--border-subtle);
   color: var(--ink-mid);
   font-size: 0.875rem;
   line-height: 1.6;
@@ -1196,4 +1202,231 @@ tr.placebo td {
 @media (prefers-reduced-motion: reduce) {
   .rec__btn--on .rec__dot { animation: none; }
   .rec__meter span { transition: none; }
+}
+
+/* ---------- utilities ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- skeletons ----------
+   The shape of the thing that is coming, not a spinner. The panel is one
+   fetch of a known shape, so the page can draw its outline and the layout
+   does not jump when the data lands.
+
+   The shimmer is a background-position sweep rather than a moving element:
+   it costs no layout, and it stops entirely under reduced motion, where a
+   static block is still a perfectly good placeholder. */
+.skel {
+  display: block;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--surface-raised) 0%,
+    var(--surface-overlay) 40%,
+    var(--surface-raised) 80%
+  );
+  background-size: 300% 100%;
+  animation: skel 1.6s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+@keyframes skel {
+  from { background-position: 150% 0; }
+  to { background-position: -150% 0; }
+}
+.skel--eyebrow { width: 5rem; height: 0.75rem; margin-top: var(--space-6); }
+.skel--hero { width: min(100%, 38ch); height: 3.25rem; margin-top: var(--space-4); }
+.skel--hero-short { width: min(100%, 24ch); }
+.skel--lede { width: min(100%, 44ch); height: 1.1rem; margin-top: var(--space-6); }
+.skel--label { width: 4.5rem; height: 0.7rem; }
+.skel--figure { width: 3rem; height: 1.9rem; margin-top: var(--space-3); }
+.skel--line { width: 80%; height: 0.7rem; margin-top: var(--space-3); }
+.skel--title { width: 9rem; height: 0.95rem; }
+.skel--tag { width: 3.5rem; height: 0.8rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; background: var(--surface-raised); }
+}
+
+/* ---------- band key ----------
+   Five chips, not a gradient. The bands are percentile bins, so a
+   continuous ramp would imply a measured scale the number does not have. */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-10) 0 0;
+}
+.key__title {
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-lo);
+  margin: 0;
+}
+.key__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-mid);
+}
+.key__item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+.key__note {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: var(--ink-lo);
+}
+
+/* ---------- stack probe ----------
+   A numbered rail, because these are stages in an order and the order is
+   the argument the view is making. */
+.probe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.probe__row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.probe__n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-lo);
+  font-variant-numeric: tabular-nums;
+}
+.probe__body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.probe__name {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  color: var(--ink-hi);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.probe__flag {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--market-flat);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  padding: 1px 6px;
+}
+.probe__role { font-size: 0.875rem; color: var(--ink-mid); }
+.probe__detail { font-size: 0.75rem; color: var(--ink-lo); word-break: break-word; }
+.probe__ver {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ink-lo);
+  white-space: nowrap;
+}
+/* A failed probe is named in words above; the rule is a second channel, not
+   the only one. */
+.probe__row--down { border-bottom-color: var(--signal-miss); }
+.probe__row--down .probe__name { color: var(--signal-miss); }
+.probe__verdict {
+  margin-top: var(--space-6);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.probe__err { margin-top: var(--space-6); color: var(--signal-miss); }
+.probe__foot {
+  margin-top: var(--space-8);
+  max-width: 68ch;
+  color: var(--ink-lo);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+/* ---------- not found ---------- */
+.nf { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); }
+.nf a {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--ink-mid);
+  transition:
+    background 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    padding-left 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nf a:hover,
+.nf a:focus-visible { background: var(--surface-panel); padding-left: var(--space-5); }
+.nf__name { color: var(--ink-hi); font-weight: 600; font-family: var(--font-display); }
+.nf__what { font-size: 0.875rem; }
+.nf__href { font-size: 0.8125rem; color: var(--ink-lo); }
+
+@media (max-width: 640px) {
+  .probe__row { grid-template-columns: 2rem minmax(0, 1fr); }
+  .probe__ver { grid-column: 2; }
+  .nf a { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf a { transition: none; }
+}
+
+/* ---------- segmented control ----------
+   For picking one of a few states. Deliberately not the acid CTA: that
+   colour means "do this", and a sort order is not an action. The selected
+   segment inverts instead, which reads as "on" at a glance and costs no
+   semantic colour. */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+.seg__btn {
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 10px var(--space-5);
+  border: 0;
+  border-right: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--ink-mid);
+  cursor: pointer;
+  transition:
+    background 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    color 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.seg__btn:last-child { border-right: 0; }
+.seg__btn:hover { color: var(--ink-hi); background: var(--surface-overlay); }
+.seg__btn[aria-pressed="true"] {
+  background: var(--ink-hi);
+  color: var(--surface-base);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg__btn { transition: none; }
 }

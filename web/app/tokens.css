@@ -6,7 +6,7 @@
    report it sits beside. */
 
 :root {
-    color-scheme: dark light;
+    color-scheme: dark;
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -23,9 +23,6 @@
     --radius-lg: 16px;
     --radius-xl: 24px;
     --radius-pill: 999px;
-    /* The fallbacks are the platform's own faces, never Inter or Helvetica:
-       if a CDN is blocked, the page should look like the operating system
-       rather than like a different website. */
     --font-display: "Clash Display", "Satoshi", ui-sans-serif, system-ui, sans-serif;
     --font-sans: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -59,8 +56,8 @@
     --shadow-focus: 0 0 0 3px rgba(98,229,243,0.35);
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
+:root[data-theme="light"] {
+    color-scheme: light;
     --surface-base: #f5f8fb;
     --surface-panel: #ffffff;
     --surface-raised: #eef3f8;
@@ -89,6 +86,5 @@
     --shadow-md: 0 4px 16px rgba(15,30,50,0.1);
     --shadow-lg: 0 18px 48px rgba(15,30,50,0.14);
     --shadow-focus: 0 0 0 3px rgba(11,148,168,0.3);
-  }
 }
 

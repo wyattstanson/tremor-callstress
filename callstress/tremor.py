@@ -85,10 +85,22 @@ RADIUS: dict[str, str] = {
     "radius-pill": "999px",
 }
 
+# Three faces, each with one job. Clash Display carries headlines: a grotesk
+# with enough personality in the counters that a number set in it looks drawn
+# rather than defaulted. Satoshi runs prose, and the point of it is that
+# nothing in a paragraph shouts. IBM Plex Mono is every measured quantity —
+# a terminal's voice is its monospace, and Plex comes out of the mainframe
+# lineage with a slashed zero, which matters when 0.08 and O.08 differ by a
+# reading of the data.
+#
+# Inter is deliberately absent, as a fallback too. It is the default of every
+# framework starter, so it reads as "nobody chose this" however good it is;
+# the fallbacks here are the platform's own faces, so a blocked CDN looks
+# like the operating system rather than like a different website.
 FAMILY = {
-    "display": '"Urbanist", "Inter", system-ui, sans-serif',
-    "sans": '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
-    "mono": '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    "display": '"Clash Display", "Satoshi", ui-sans-serif, system-ui, sans-serif',
+    "sans": '"Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+    "mono": '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 }
 
 # The five-step stress ramp, in order. Lightness carries the order.
@@ -125,7 +137,19 @@ def band_for_percentile(pct: float) -> Band:
 
 
 def css_variables() -> str:
-    """Token definitions for both themes, dark as the resting default."""
+    """Token definitions for both themes, dark as the resting default.
+
+    The light palette is opt-in (`data-theme="light"` on the root element)
+    rather than wired to prefers-color-scheme. This is a dark-first system
+    and the market terminal is dark in every theme, so following the OS
+    produced a product that was half near-white page and half amber
+    terminal, with the terminal reading as a hole cut in the page. It also
+    put light-theme semantic colours, chosen against white, onto dark
+    panels: market-up measured 4.38:1 there, under AA, which is why a green
+    candle was nearly invisible.
+
+    Nothing is lost. Setting the attribute applies the whole palette.
+    """
     def block(idx: int) -> str:
         lines = [f"    --{name}: {vals[idx]};" for name, vals in COLOR.items()]
         lines += [f"    --{name}: {vals[idx]};" for name, vals in SHADOW.items()]
@@ -138,14 +162,16 @@ def css_variables() -> str:
     )
     return (
         ":root {\n"
-        "    color-scheme: dark light;\n"
+        # Dark only, not "dark light": with the light palette behind an
+        # attribute, advertising both would leave scrollbars and form
+        # controls rendering light over dark panels.
+        "    color-scheme: dark;\n"
         f"{statics}\n"
         f"{block(0)}\n"
         "}\n\n"
-        "@media (prefers-color-scheme: light) {\n"
-        "  :root {\n"
+        ':root[data-theme="light"] {\n'
+        "    color-scheme: light;\n"
         f"{block(1)}\n"
-        "  }\n"
         "}\n"
     )
 

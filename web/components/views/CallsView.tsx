@@ -73,17 +73,27 @@ export default function CallsView({ panel }: { panel: Panel }) {
                 minWidth: "16rem",
               }}
             />
-            {(["composite", "ticker", "call_date"] as SortKey[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={sort === k ? "btn btn--primary" : "btn btn--ghost"}
-                onClick={() => setSort(k)}
-                style={{ padding: "10px var(--space-5)" }}
-              >
-                {k === "composite" ? "Stress" : k === "ticker" ? "Ticker" : "Date"}
-              </button>
-            ))}
+            {/* A segmented control, not three buttons.
+
+                These were btn--primary / btn--ghost, so the chosen sort wore
+                the acid green CTA. That colour is for actions; sort order is
+                a state, and dressing a state as a call to action made the
+                row read as three things competing to be pressed. One
+                bordered group with the selected segment inverted says
+                "one of these is on" without spending a semantic colour. */}
+            <div className="seg" role="group" aria-label="Sort order">
+              {(["composite", "ticker", "call_date"] as SortKey[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="seg__btn"
+                  aria-pressed={sort === k}
+                  onClick={() => setSort(k)}
+                >
+                  {k === "composite" ? "Stress" : k === "ticker" ? "Ticker" : "Date"}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="tablewrap" style={{ marginTop: "var(--space-6)" }}>
