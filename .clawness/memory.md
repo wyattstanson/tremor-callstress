@@ -14,3 +14,6 @@
 - Quarters repeat per company; use eventstudy.company_level_test, call-level p-values are optimistic.
 - Motley Fool condenses prepared remarks (AAPL 233w vs 2219w); unusable for prepared-vs-QA differencing.
 - Cross-check a new transcript source against a call you already have before trusting it.
+- `next dev` HMR socket is blocked in the preview pane and hydration stalls; verify the web UI with `next start`.
+- node --test runs .ts natively on Node 24; tsconfig needs allowImportingTsExtensions for the .ts import.
+- npx-spawned dev servers outlive TaskStop and keep the port; start the next one on a new port.
