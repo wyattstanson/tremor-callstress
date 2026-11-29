@@ -42,6 +42,11 @@ platform = ["fastapi==0.165.0", "uvicorn==0.54.0", "python-multipart==0.0.34"]
 public = [
     "fastapi==0.165.0",
     "uvicorn==0.54.0",
+    # Not optional even though the hosted build refuses uploads: FastAPI
+    # checks for it when /api/transcribe is *registered*, so without it the
+    # app raises at import and the container never boots. The first version
+    # of this list left it out, and only an allowlist test caught it.
+    "python-multipart==0.0.34",
     "pandas",
     "numpy",
     "scipy",

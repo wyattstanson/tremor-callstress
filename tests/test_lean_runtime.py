@@ -196,3 +196,129 @@ class TestTheHostedRoutesAnswer:
             """
         )
         assert out == "403|True"
+
+
+# --------------------------------------------------------------------------- #
+# exact simulation of the image's site-packages
+#
+# The blocklist above names five libraries and lets everything else through,
+# so it could not see the bug it most needed to: the `public` extra left out
+# python-multipart, FastAPI refuses to register an upload route without it,
+# and the container would have died at boot with RuntimeError. Every test
+# above passed, because the development venv has python-multipart installed.
+#
+# This allowlist is the inverse. It walks the `public` extra's requirements
+# through installed package metadata to their full dependency closure, then
+# blocks every third-party import outside it. What is left importable is
+# what the Dockerfile's `pip install ".[public]"` would have put there.
+# --------------------------------------------------------------------------- #
+ALLOWLIST = r'''
+import importlib.abc, importlib.metadata as md, re, sys, tomllib
+from pathlib import Path
+
+from packaging.requirements import Requirement
+
+def norm(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+extra = tomllib.loads(Path("pyproject.toml").read_text("utf-8"))["project"]["optional-dependencies"]["public"]
+want, stack = set(), list(extra)
+while stack:
+    req = Requirement(stack.pop())
+    if req.marker is not None and not req.marker.evaluate({"extra": ""}):
+        continue
+    name = norm(req.name)
+    if name in want:
+        continue
+    try:
+        dist = md.distribution(req.name)
+    except md.PackageNotFoundError:
+        continue
+    want.add(name)
+    stack.extend(dist.requires or [])
+
+owners = md.packages_distributions()
+allowed = {mod for mod, dists in owners.items() if any(norm(d) in want for d in dists)}
+allowed |= {"callstress", "platform_api"}          # the project itself, from source
+third_party = set(owners)
+
+class OnlyTheImage(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        top = fullname.split(".")[0]
+        if top in third_party and top not in allowed:
+            raise ModuleNotFoundError(f"No module named {top!r} (not in the public extra)")
+        return None
+
+sys.meta_path.insert(0, OnlyTheImage())
+'''
+
+
+def run_as_image(body: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-c", ALLOWLIST + textwrap.dedent(body)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+
+
+class TestOnlyThePublicExtra:
+    def test_the_allowlist_blocks_something_it_should(self):
+        """A guard that blocks nothing passes every test below by default.
+        torch is installed here and is not in the public extra."""
+        r = run_as_image(
+            """
+            try:
+                import torch
+                print("LEAKED")
+            except ModuleNotFoundError:
+                print("blocked")
+            """
+        )
+        assert r.returncode == 0, r.stderr
+        assert r.stdout.strip() == "blocked"
+
+    def test_the_api_boots_on_exactly_the_image_dependencies(self):
+        r = run_as_image("import platform_api.api; print('booted')")
+        assert r.returncode == 0, f"the image would not boot:\n{r.stderr[-1500:]}"
+        assert r.stdout.strip().endswith("booted")
+
+    def test_the_public_build_serves_and_refuses_on_those_dependencies(self):
+        """Served by real uvicorn, probed over real HTTP, as the container does.
+
+        Not TestClient: it needs httpx, which is test tooling and not in the
+        image, so allowing it here would weaken the one property this class
+        exists to check.
+        """
+        r = run_as_image(
+            """
+            import os, socket, threading, time, urllib.error, urllib.request
+            os.environ["TREMOR_PUBLIC"] = "1"
+            import uvicorn
+            from platform_api import api
+
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
+            server = uvicorn.Server(uvicorn.Config(api.app, host="127.0.0.1", port=port, log_level="error"))
+            threading.Thread(target=server.run, daemon=True).start()
+            for _ in range(200):
+                if server.started:
+                    break
+                time.sleep(0.05)
+
+            def code(path, method="GET"):
+                req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method)
+                try:
+                    with urllib.request.urlopen(req, timeout=20) as resp:
+                        return resp.status
+                except urllib.error.HTTPError as err:
+                    return err.code
+
+            print(code("/api/mode"), code("/api/health"), code("/api/transcribe", "POST"))
+            server.should_exit = True
+            """
+        )
+        assert r.returncode == 0, r.stderr[-1500:]
+        assert r.stdout.strip().split() == ["200", "200", "403"]
