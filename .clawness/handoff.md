@@ -1,43 +1,26 @@
-# Handoff: platform is live, study is a reported null
+# Handoff: build and test the deploy image after a Windows restart
 
-The web platform is built and committed. `platform_api/` (FastAPI) imports
-`callstress` directly, so Whisper, librosa, FinBERT and yfinance run for real;
-`web/` is Next.js 16 + React 19 with a macOS dock and five views (verdict,
-calls, live transcription, market, stack health). Verified end to end: a real
-183s recording returns 403 words with timings, and all five connectors probe
-green. 449 Python tests, 12 TypeScript tests.
+Docker Desktop could not start: every AF_UNIX socket it created was unreadable
+(Error 1920), with 46 Windows-update file operations pending a restart. The
+user restarted to clear that. Stale socket folders were already moved aside
+(`%LOCALAPPDATA%\Docker\run.stale-20261129-210421`,
+`docker-secrets-engine.stale-20261129-211048`); they can be deleted once
+Docker works.
 
-Last three commits: `15f318a` platform, `10cc522` market view, `6d69914`
-report calls section. Branch `main`, nothing uncommitted, nothing pushed (the
-repo has no remote).
+**Next action.** Launch `C:\Program Files\Docker\Docker\Docker Desktop.exe`,
+wait for `docker info` to report a server, then from the repo root run
+`docker build -t tremor .` and `docker run -d -p 8080:8080 --name tremor-test tremor`.
+Probe: `/` 200, `/api/mode` public true, `/api/panel` 200, POST
+`/api/transcribe` 403, `/nope` 404 (the exported 404 page), and report
+`docker images tremor` size (expected ~400 MB). Fix whatever the build turns
+up, commit, then `docker rm -f tremor-test`.
 
-**Run it** — `python scripts/run_platform.py` from the project root (after
-`cd web && npm install` once), then http://localhost:3000. Add `--prod` if the
-page sticks on "Loading the panel…": some embedded browsers block the dev
-server's hot-reload websocket and Next never finishes hydrating.
+If Docker fails again with Error 1920 on a socket created *after* the restart,
+it is an OS problem, not stale files: stop and tell the user, and offer
+`fly deploy` (Fly builds the image remotely; no local Docker needed).
 
-**The audio path is parked, by the user's decision (2026-11-24).** The gating
-unknown was checked and is written up in `ENGINE.md`: the Fiscal.ai audio URLs
-are stable and unsigned, but fetching the bytes returns
-`{"errors":[{"message":"Missing api key"}]}` and needs a paid Fiscal.ai
-subscription the project does not have. Do not build the fetcher and do not
-re-run the `ir-events` check — it costs credits and the answer is recorded.
+Already fixed without Docker: the public extra lacked python-multipart, so the image
+would have crashed at boot; tests/test_lean_runtime.py now allowlists the exact
+dependency closure. Uncommitted: nothing. Open questions: none.
 
-**Next action.** None outstanding. The three small items under open questions
-are the only known work left; pick one up if asked, otherwise wait for the
-user.
-
-**One unexplained failure, worth watching.** A single full-suite run on
-2026-11-24 produced 4 failures in `tests/test_language.py`
-`TestFinBertLabelOrdering` and took 100s instead of ~29s. Three full runs
-since: 449 pass. Two hypotheses were tested and both disproven — a cache-key
-collision in `.cache/test-finbert` (those tests write zero cache entries) and
-contention with the API server (it was running during the passing runs too).
-Unreproduced and unexplained; if it recurs, capture the full traceback before
-re-running, because a clean rerun destroys the evidence.
-
-**Open questions.** Gate A stays unapproved (32 calls clears the correlation
-floor, nowhere near the 200-400 a fitted model needs) - the user's call. The
-three minor defects that used to sit here are fixed in `4ef748a`.
-
-**Autostart:** no
+**Autostart:** yes
