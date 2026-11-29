@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { EASE } from "@/components/motion/Reveal";
 
 interface Props {
@@ -91,19 +91,27 @@ export default function Hero({ eyebrow, title, lede, tone, onNavigate }: Props) 
           {eyebrow}
         </motion.p>
 
-        <h1 id="xhero-title" className="xhero__title">
+        {/* The space between words sits outside each mask, as a plain text
+            node in the heading. Inside the mask it was the last thing in an
+            inline-block, where trailing whitespace collapses away, and the
+            headline rendered as "TheCEO'svoicedid". The aria-label carries
+            the sentence whole, so a screen reader hears one heading rather
+            than eight separate words. */}
+        <h1 id="xhero-title" className="xhero__title" aria-label={title}>
           {words.map((word, i) => (
-            <span className="xhero__mask" key={`${word}-${i}`}>
-              <motion.span
-                className="xhero__word"
-                initial={reduce ? false : { y: "110%" }}
-                animate={{ y: "0%" }}
-                transition={{ duration: 1.1, delay: 0.45 + i * 0.07, ease: EASE }}
-              >
-                {word}
-              </motion.span>
+            <Fragment key={`${word}-${i}`}>
+              <span className="xhero__mask" aria-hidden="true">
+                <motion.span
+                  className="xhero__word"
+                  initial={reduce ? false : { y: "110%" }}
+                  animate={{ y: "0%" }}
+                  transition={{ duration: 1.1, delay: 0.45 + i * 0.07, ease: EASE }}
+                >
+                  {word}
+                </motion.span>
+              </span>
               {i < words.length - 1 ? " " : null}
-            </span>
+            </Fragment>
           ))}
         </h1>
 

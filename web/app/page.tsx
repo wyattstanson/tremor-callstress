@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 import Dock, { type DockApp } from "@/components/Dock";
 import {
   CallsIcon,
@@ -64,6 +65,19 @@ export default function Home() {
     };
   }, []);
 
+  // The masthead is clear while it sits over the hero photo and fills in
+  // once the page scrolls under it. Read through Motion's useScroll, and
+  // React state changes only when the threshold is crossed, so this costs
+  // one render per crossing rather than one per frame.
+  const { scrollY } = useScroll();
+  const [scrolled, setScrolled] = useState(false);
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const past = y > 48;
+    setScrolled((prev) => (prev === past ? prev : past));
+  });
+  const reduce = useReducedMotion();
+  const overHero = view === "verdict" && panel !== null && !scrolled;
+
   const select = (id: string) => {
     setView(id);
     window.location.hash = id;
@@ -71,7 +85,7 @@ export default function Home() {
 
   return (
     <>
-      <header className="masthead">
+      <header className="masthead" data-over-hero={overHero ? "true" : undefined}>
         <div className="inner masthead__row">
           {/* The logo goes home. It was inert text, which is the first thing
               anyone tries when they are lost in a single-page app. */}
@@ -87,7 +101,7 @@ export default function Home() {
             <Voiceprint />
             Tremor
           </a>
-          <span className="caption">
+          <span className="caption masthead__caption">
             {panel
               ? `${panel.n_calls} calls · ${panel.n_companies} companies · scored blind to the market`
               : "connecting…"}
@@ -144,11 +158,33 @@ export default function Home() {
           </section>
         ) : null}
 
-        {panel && view === "verdict" ? <VerdictView panel={panel} onNavigate={select} /> : null}
-        {panel && view === "calls" ? <CallsView panel={panel} /> : null}
-        {view === "live" ? <LiveView /> : null}
-        {panel && view === "market" ? <MarketView panel={panel} /> : null}
-        {view === "health" ? <HealthView /> : null}
+        {/* One keyed wrapper per view, so switching views is a crossfade
+            with a short lift rather than an instant swap. mode="wait" lets
+            the outgoing view finish leaving before the next arrives, so the
+            two never overlap and the page height never doubles. The scroll
+            resets on arrival: a view that opens halfway down because the
+            previous one was scrolled reads as broken.
+
+            No initial={false} here. It looks like "do not animate the first
+            view in", and what it actually does is put every motion component
+            inside that first view into the already-arrived state: it killed
+            the hero's title sequence and left every scroll reveal visible
+            before it was reached. A short fade on first load is the price. */}
+        <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
+          <motion.div
+            key={view}
+            initial={reduce ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 1 } : { opacity: 0, y: -8 }}
+            transition={{ duration: reduce ? 0 : 0.38, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {panel && view === "verdict" ? <VerdictView panel={panel} onNavigate={select} /> : null}
+            {panel && view === "calls" ? <CallsView panel={panel} /> : null}
+            {view === "live" ? <LiveView /> : null}
+            {panel && view === "market" ? <MarketView panel={panel} /> : null}
+            {view === "health" ? <HealthView /> : null}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       <Dock apps={APPS} active={view} onSelect={select} />

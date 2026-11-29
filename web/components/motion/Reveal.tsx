@@ -41,7 +41,11 @@ export default function Reveal({ children, delay = 0, y = 22, className, as = "d
       className={className}
       initial={{ opacity: 0.001, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2, margin: "0px 0px -8% 0px" }}
+      // The top margin is effectively infinite, so a block above the
+      // viewport counts as reached. Without it, a scroll that jumps past a
+      // section (an anchor, a restored position, a fast fling) never fires
+      // the observer, and the section stays faded out for good.
+      viewport={{ once: true, amount: "some", margin: "100000px 0px -8% 0px" }}
       transition={{ duration: 0.9, delay, ease: EASE }}
     >
       {children}

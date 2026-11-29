@@ -24,5 +24,7 @@
 - A grid with only grid-template-rows gets an auto column = max-content; an SVG viewBox then blows the layout out (globals.css .term).
 - web/app/tokens.css is generated from callstress/tremor.py; hand edits vanish on the next gen_web_tokens.py run.
 - Artifacts block every external stylesheet but fonts.googleapis.com (CSP, silent); inline other faces as data URIs.
-- Windows App Control intermittently blocks scipy's _max_len_seq_inner DLL; pyin then skips and f0 keys vanish. Re-run.
+- Windows App Control intermittently blocks venv DLLs (scipy _max_len_seq_inner, torch_python.dll): slow run + failures. Re-run.
 - Patching builtins.__import__ does not block importlib.import_module; use a sys.meta_path finder, or a subprocess.
+- Playwright MCP window runs rAF at ~2 fps, so motion looks frozen there; measure it in the visible preview pane.
+- AnimatePresence initial={false} skips the entrance of every nested motion component, not just its own child.

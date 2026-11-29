@@ -34,7 +34,11 @@ interface Props {
 export default function CountUp({ value, decimals = 0, duration = 1.4, className }: Props) {
   const ref = useRef<HTMLSpanElement>(null);
   const armed = useRef(false);
-  const seen = useInView(ref, { once: true, amount: 0.6 });
+  // Reached means visible or already scrolled past. The infinite top margin
+  // is what makes "past" count: a scroll that jumped over the strip never
+  // saw it intersect, and the first version of this left "0 calls scored"
+  // on screen for good when that happened.
+  const seen = useInView(ref, { once: true, amount: "some", margin: "100000px 0px -10% 0px" });
   const reduce = useReducedMotion();
   const final = value.toFixed(decimals);
   const zero = (0).toFixed(decimals);
@@ -55,6 +59,12 @@ export default function CountUp({ value, decimals = 0, duration = 1.4, className
     const el = ref.current;
     if (!el || !seen || !armed.current) return;
     armed.current = false;
+    // Already above the viewport: nobody is watching, so show the truth
+    // rather than animating a count no one will see.
+    if (el.getBoundingClientRect().bottom < 0) {
+      el.textContent = final;
+      return;
+    }
     const controls = animate(0, value, {
       duration,
       ease: [0.16, 1, 0.3, 1],

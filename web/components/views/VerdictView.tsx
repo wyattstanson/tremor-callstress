@@ -5,6 +5,8 @@ import { pct, moveClass } from "@/lib/api";
 import { Voiceprint } from "@/components/Icons";
 import { headlineFor, sharedReason } from "@/lib/panel";
 import Hero from "@/components/Hero";
+import CountUp from "@/components/motion/CountUp";
+import Reveal from "@/components/motion/Reveal";
 
 const RAMP = [
   ["stress-calm", "Calm"],
@@ -54,13 +56,16 @@ export default function VerdictView({
       {/* The verdict exactly as the study wrote it, so the plain-English
           headline above never stands in for it. */}
       <section className="band band--tight band--base">
+        <Reveal>
         <div className="inner">
           <p className="verbatim">{panel.verdict}</p>
         </div>
+        </Reveal>
       </section>
 
       {/* Evidence strip. */}
       <section className="band band--tight band--base">
+        <Reveal>
         <div className="inner">
           <div className="strip">
             <Stat
@@ -89,10 +94,12 @@ export default function VerdictView({
             />
           </div>
         </div>
+        </Reveal>
       </section>
 
       {/* Caveats before the numbers. Always. */}
       <section className="band band--panel">
+        <Reveal>
         <div className="inner">
           <span className="label">01 — Read this first</span>
           <h2 className="display-md" style={{ marginTop: "var(--space-3)" }}>
@@ -110,10 +117,12 @@ export default function VerdictView({
             ))}
           </ul>
         </div>
+        </Reveal>
       </section>
 
       {/* The test. */}
       <section className="band band--base">
+        <Reveal>
         <div className="inner">
           <span className="label">02 — Predictive test</span>
           <h2 className="display-md" style={{ marginTop: "var(--space-3)" }}>
@@ -178,11 +187,13 @@ export default function VerdictView({
             .
           </p>
         </div>
+        </Reveal>
       </section>
 
       {/* Excluded calls, named rather than quietly dropped. */}
       {panel.excluded.length > 0 ? (
         <section className="band band--tight band--panel">
+          <Reveal>
           <div className="inner">
             <span className="label">03 — Excluded</span>
             <h2 className="display-md" style={{ marginTop: "var(--space-3)" }}>
@@ -206,17 +217,25 @@ export default function VerdictView({
                 So the reason is a column only when the reasons differ. */}
             <ExcludedTable rows={panel.excluded} />
           </div>
+          </Reveal>
         </section>
       ) : null}
 
       <section className="band band--tight band--base">
+        <Reveal>
         <div className="inner" style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
           <Voiceprint />
           <p className="caption" style={{ margin: 0 }}>
             Scored with no access to market data. Returns are joined only after the
             score exists. Generated {new Date(panel.generated_at).toLocaleString()}.
+            {" "}Photograph by{" "}
+            <a href="https://unsplash.com/photos/man-standing-near-window-V64sA9jiK7o">
+              Eric Ward
+            </a>{" "}
+            on Unsplash.
           </p>
         </div>
+        </Reveal>
       </section>
     </div>
   );
@@ -275,10 +294,15 @@ export function ExcludedTable({ rows }: { rows: Excluded[] }) {
 }
 
 function Stat({ label, value, foot }: { label: string; value: string; foot: string }) {
+  const n = Number(value);
   return (
     <div className="stat">
       <span className="label stat__label">{label}</span>
-      <span className="data-lg stat__value mono-nums">{value}</span>
+      {Number.isFinite(n) && value.trim() !== "" ? (
+        <CountUp value={n} className="data-lg stat__value mono-nums" />
+      ) : (
+        <span className="data-lg stat__value mono-nums">{value}</span>
+      )}
       <span className="caption stat__foot">{foot}</span>
     </div>
   );

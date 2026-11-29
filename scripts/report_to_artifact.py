@@ -7,9 +7,9 @@ supplies its own doctype, html, head and body, so the published file has to
 be the contents of those, not another copy of them.
 
 THE FONT HOST. Artifacts load external stylesheets from fonts.googleapis.com
-and nowhere else, enforced by CSP with no visible error. IBM Plex Mono comes
-from Google and survives; Clash Display and Satoshi come from Fontshare and
-would silently fall back to the system sans. Their woff2 files are small
+and nowhere else, enforced by CSP with no visible error. Chivo Mono comes from
+Google and survives; General Sans comes from Fontshare and would silently
+fall back to the system sans. Their woff2 files are small
 enough to carry inline, so this fetches them once and embeds them as data
 URIs. The typography is the point of those two faces; losing them quietly is
 the failure mode this exists to prevent.
@@ -33,8 +33,7 @@ TARGET = ROOT / "out_real" / "report_artifact.html"
 #: The faces and weights the report actually sets. Asking for more would
 #: embed kilobytes nothing renders.
 FONTSHARE_CSS = (
-    "https://api.fontshare.com/v2/css"
-    "?f%5B%5D=clash-display@600,700&f%5B%5D=satoshi@400,500,700&display=swap"
+    "https://api.fontshare.com/v2/css?f%5B%5D=general-sans@400,500,600&display=swap"
 )
 
 #: Hosts an Artifact will load a stylesheet from. Everything else is blocked
