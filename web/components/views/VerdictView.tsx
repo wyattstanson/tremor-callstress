@@ -3,7 +3,8 @@
 import type { Panel } from "@/lib/api";
 import { pct, moveClass } from "@/lib/api";
 import { Voiceprint } from "@/components/Icons";
-import { sharedReason } from "@/lib/panel";
+import { headlineFor, sharedReason } from "@/lib/panel";
+import Hero from "@/components/Hero";
 
 const RAMP = [
   ["stress-calm", "Calm"],
@@ -29,43 +30,32 @@ function verdictToken(verdict: string): string {
   return "signal-hit";
 }
 
-export default function VerdictView({ panel }: { panel: Panel }) {
+export default function VerdictView({
+  panel,
+  onNavigate,
+}: {
+  panel: Panel;
+  onNavigate: (view: string) => void;
+}) {
+  const head = headlineFor(panel.verdict, panel.n_calls);
   const live = panel.windows.filter((w) => !w.is_placebo);
   const placebo = panel.windows.find((w) => w.is_placebo);
 
   return (
     <div className="view">
-      {/* Hero: the finding at the scale of a finding. */}
-      <section className="band hero">
-        <div className="inner hero__inner">
-          <span
-            className="label hero__verdict"
-            style={{ ["--vcolor" as string]: `var(--${verdictToken(panel.verdict)})` }}
-          >
-            Verdict
-          </span>
-          <h1 className="display-xl">{panel.headline}</h1>
-          {panel.detail ? <p className="hero__lede">{panel.detail}</p> : null}
+      <Hero
+        eyebrow={`${panel.n_calls} calls · scored blind to the market`}
+        title={head.title}
+        lede={head.lede}
+        tone={verdictToken(panel.verdict)}
+        onNavigate={onNavigate}
+      />
 
-          {/* A key, at the size of a key.
-
-              This was a full-bleed five-colour gradient bar under the
-              headline, which read as a rainbow hero and implied a measured
-              scale. It is neither: the bands are percentile bins, so every
-              panel splits into the same five groups whatever the audio
-              sounded like, and the colours only exist so the same stress
-              level looks the same on every screen. Five discrete chips say
-              that; a gradient says the opposite. */}
-          <dl className="key" aria-label="Stress band colours">
-            <dt className="key__title">Bands</dt>
-            {RAMP.map(([token, label]) => (
-              <dd key={token} className="key__item">
-                <i style={{ background: `var(--${token})` }} aria-hidden="true" />
-                {label}
-              </dd>
-            ))}
-            <dd className="key__note">percentile bins within this panel, not absolute levels</dd>
-          </dl>
+      {/* The verdict exactly as the study wrote it, so the plain-English
+          headline above never stands in for it. */}
+      <section className="band band--tight band--base">
+        <div className="inner">
+          <p className="verbatim">{panel.verdict}</p>
         </div>
       </section>
 

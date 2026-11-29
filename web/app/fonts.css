@@ -1,0 +1,70 @@
+/* Self-hosted faces. No CDN at runtime: a font host that is slow, blocked or
+   down should cost nothing but the face, and a page that depends on three
+   hosts to look right has three ways to look wrong.
+
+   font-display: swap so text renders in the fallback immediately and swaps
+   when the file lands, rather than staying invisible while it loads.
+
+   ---- PP Mori ----------------------------------------------------------
+   The face from the reference is commercial (Pangram Pangram) and is not
+   in this repository. With a licence, drop the woff2 files into
+   public/fonts/pp-mori/ and uncomment the block below; the token stack in
+   callstress/tremor.py already names it first, so nothing else changes.
+
+@font-face {
+  font-family: "PP Mori";
+  src: url("/fonts/pp-mori/PPMori-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PP Mori";
+  src: url("/fonts/pp-mori/PPMori-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PP Mori";
+  src: url("/fonts/pp-mori/PPMori-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+   ------------------------------------------------------------------------ */
+
+/* General Sans: the stand-in until PP Mori is licensed. ITF Free Font
+   License, which permits commercial use and self-hosting. */
+@font-face {
+  font-family: "General Sans";
+  src: url("/fonts/general-sans/GeneralSans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "General Sans";
+  src: url("/fonts/general-sans/GeneralSans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "General Sans";
+  src: url("/fonts/general-sans/GeneralSans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Chivo Mono: one variable file for every weight, latin subset only. SIL
+   OFL. Google serves the same file for each weight it is asked for, so
+   requesting two weights downloaded it twice. */
+@font-face {
+  font-family: "Chivo Mono";
+  src: url("/fonts/chivo-mono/ChivoMono-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

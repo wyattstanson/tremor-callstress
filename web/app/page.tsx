@@ -144,7 +144,7 @@ export default function Home() {
           </section>
         ) : null}
 
-        {panel && view === "verdict" ? <VerdictView panel={panel} /> : null}
+        {panel && view === "verdict" ? <VerdictView panel={panel} onNavigate={select} /> : null}
         {panel && view === "calls" ? <CallsView panel={panel} /> : null}
         {view === "live" ? <LiveView /> : null}
         {panel && view === "market" ? <MarketView panel={panel} /> : null}

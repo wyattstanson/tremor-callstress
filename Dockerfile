@@ -16,7 +16,10 @@
 # which is the truth about this container.
 
 # ---- 1. export the UI --------------------------------------------------- #
-FROM node:24-bookworm-slim AS web
+# Pinned to a patch version, not a floating major: a build that cannot be
+# reproduced next month is one whose failure nobody can bisect. Bump these
+# deliberately.
+FROM node:24.22.3-bookworm-slim AS web
 
 WORKDIR /build
 # package files first: this layer is cached until a dependency changes,
@@ -31,7 +34,7 @@ ENV TREMOR_EXPORT=1
 RUN npm run build && test -f out/index.html
 
 # ---- 2. the service ----------------------------------------------------- #
-FROM python:3.13-slim-bookworm AS runtime
+FROM python:3.13.18-slim-bookworm AS runtime
 
 # Unbuffered so container logs appear as they happen rather than at exit;
 # no .pyc because the filesystem is read-only in spirit and they only add
@@ -44,14 +47,16 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Dependencies before source, same caching reason as above. The project
-# metadata alone is enough to resolve them.
-COPY pyproject.toml README.md ./
-COPY callstress/__init__.py callstress/
-RUN pip install --upgrade pip && pip install ".[public]"
-
+# Source before install, not after. The usual trick is to copy only the
+# metadata first so the dependency layer caches, but setuptools is
+# configured here to discover `callstress*`, so installing against a stub
+# package would write metadata that does not match what ends up on disk.
+# This image is built rarely; a correct layer beats a cached one.
 COPY callstress/ callstress/
 COPY platform_api/ platform_api/
+COPY pyproject.toml README.md ./
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir ".[public]"
 # The completed study. This is the data the hosted build serves; nothing in
 # the container recomputes it.
 COPY out_real/ out_real/
@@ -68,8 +73,7 @@ EXPOSE 8080
 # The platform's own probe, so an unhealthy container is one whose study
 # will not load rather than one whose socket happens to be open.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request,sys,os; \
-sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/api/mode', timeout=5).status == 200 else 1)"
+    CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/api/mode', timeout=5)"
 
 # Shell form so $PORT expands: hosts assign it rather than letting the image
 # choose. One worker on purpose — the TTL cache is per-process, and a second

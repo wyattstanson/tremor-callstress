@@ -85,22 +85,29 @@ RADIUS: dict[str, str] = {
     "radius-pill": "999px",
 }
 
-# Three faces, each with one job. Clash Display carries headlines: a grotesk
-# with enough personality in the counters that a number set in it looks drawn
-# rather than defaulted. Satoshi runs prose, and the point of it is that
-# nothing in a paragraph shouts. IBM Plex Mono is every measured quantity —
-# a terminal's voice is its monospace, and Plex comes out of the mainframe
-# lineage with a slashed zero, which matters when 0.08 and O.08 differ by a
-# reading of the data.
+# One sans for everything and one mono for labels and data, after Amp
+# (amp.framer.media), which sets headlines and prose in PP Mori and its small
+# wide-tracked labels in Chivo Mono. A single grotesk at two weights reads as
+# one voice; the previous pairing of Clash Display over Satoshi read as two,
+# and Clash's wide, heavy forms are what dated the page.
 #
-# Inter is deliberately absent, as a fallback too. It is the default of every
-# framework starter, so it reads as "nobody chose this" however good it is;
-# the fallbacks here are the platform's own faces, so a blocked CDN looks
-# like the operating system rather than like a different website.
+# PP MORI IS COMMERCIAL (Pangram Pangram) and is not shipped here. It leads
+# the stack so that it wins the moment it is present: install it locally, or
+# add licensed woff2 files and an @font-face in web/app/fonts.css. Until
+# then General Sans renders — the closest freely licensed match, self-hosted
+# under the ITF Free Font License.
+#
+# Chivo Mono (SIL OFL) is the face from the reference, self-hosted as one
+# variable file. It carries every measured quantity, so columns tabulate.
+#
+# Inter and Geist are absent as fallbacks too: both are framework defaults,
+# so they read as "nobody chose this". The fallbacks are the platform's own
+# faces, so a missing file looks like the operating system rather than like
+# a different website.
 FAMILY = {
-    "display": '"Clash Display", "Satoshi", ui-sans-serif, system-ui, sans-serif',
-    "sans": '"Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
-    "mono": '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    "display": '"PP Mori", "General Sans", ui-sans-serif, system-ui, sans-serif',
+    "sans": '"PP Mori", "General Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+    "mono": '"Chivo Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 }
 
 # The five-step stress ramp, in order. Lightness carries the order.
