@@ -1,0 +1,33 @@
+# Everything the image does not need. The build context is sent to the
+# daemon before anything runs, so a stray .venv or model cache is pure wait.
+
+.git
+.github
+.clawness
+.playwright-mcp
+.pytest_cache
+.ruff_cache
+.mypy_cache
+**/__pycache__
+**/*.pyc
+
+# Model weights and derived audio features. Megabytes to gigabytes, and the
+# hosted build never loads a model.
+.cache/
+data/audio/
+
+# Built locally; stage 1 builds its own.
+web/node_modules/
+web/.next/
+web/out/
+
+# Study outputs other than the one the service reads.
+out_synthetic/
+out/
+
+# Local environment
+.env
+.env.*
+*.log
+venv/
+.venv/

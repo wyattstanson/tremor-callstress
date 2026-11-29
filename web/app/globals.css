@@ -1430,3 +1430,15 @@ tr.placebo td {
 @media (prefers-reduced-motion: reduce) {
   .seg__btn { transition: none; }
 }
+
+.probe__note {
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  color: var(--ink-mid);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  max-width: 72ch;
+}

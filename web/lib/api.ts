@@ -106,7 +106,9 @@ async function get<T>(path: string): Promise<T> {
 
 export const getPanel = () => get<Panel>("/api/panel");
 export const getHealth = () =>
-  get<{ ok: boolean; connectors: ConnectorHealth[]; error?: string }>("/api/health");
+  get<{ ok: boolean; connectors: ConnectorHealth[]; error?: string; public?: boolean }>(
+    "/api/health",
+  );
 export const getMarket = (ticker: string, start: string, end: string) =>
   get<{ ticker: string; points: { date: string; close: number }[] }>(
     `/api/market/${encodeURIComponent(ticker)}?start=${start}&end=${end}`,
@@ -148,6 +150,15 @@ export const getIntraday = (ticker: string, interval = "5m", period = "1d") =>
 
 export const getTape = () =>
   get<{ quotes: Quote[]; fetched_at: string }>("/api/tape");
+
+export interface Mode {
+  /** True on the hosted build, where the compute-spending routes are off. */
+  public: boolean;
+  transcription: boolean;
+  detail: string;
+}
+
+export const getMode = () => get<Mode>("/api/mode");
 
 /* ---- live microphone ---------------------------------------------------- */
 

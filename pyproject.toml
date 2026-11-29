@@ -30,6 +30,25 @@ dev = ["pytest", "httpx==0.28.1"]
 # install without a web stack.
 platform = ["fastapi==0.165.0", "uvicorn==0.54.0", "python-multipart==0.0.34"]
 
+# What the hosted read-only build actually runs. torch, transformers,
+# faster-whisper and librosa are all imported lazily inside the functions
+# that use them, and in public mode none of those functions is reachable:
+# transcription is refused at the edge, and the study that needs FinBERT and
+# librosa already ran — its results ship as CSVs in out_real/. Leaving them
+# out takes the image from roughly three gigabytes to a few hundred
+# megabytes, which is the difference between a cheap host and an expensive
+# one. The Stack view still probes honestly and will report them absent,
+# which is the truth about that container.
+public = [
+    "fastapi==0.165.0",
+    "uvicorn==0.54.0",
+    "pandas",
+    "numpy",
+    "scipy",
+    "yfinance==1.8.0",
+    "python-dotenv",
+]
+
 [project.scripts]
 callstress = "callstress.cli:app"
 

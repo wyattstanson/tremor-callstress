@@ -15,3 +15,6 @@ out_synthetic/
 
 # Playwright MCP capture output (screenshots, snapshots, console logs)
 .playwright-mcp/
+
+# Build metadata from `pip install .`; regenerated on demand.
+*.egg-info/

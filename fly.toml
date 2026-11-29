@@ -1,0 +1,57 @@
+# Fly.io deployment for the hosted read-only build.
+#
+# Fly because this is one container that wants to be always-on and cheap,
+# and because the image builds from the Dockerfile here with no platform
+# adapter. Nothing in this file is Fly-specific beyond the schema: the image
+# also runs under `docker run` and on any host that takes a container and
+# sets $PORT. See DEPLOY.md.
+#
+# Rename `app` before the first deploy — it is the hostname, and the one
+# below is taken.
+
+app = "tremor-callstress"
+primary_region = "iad"   # near the exchange whose closes this serves
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # The service reads this and refuses the routes that spend CPU on demand.
+  # It is also set in the Dockerfile; repeated here so that changing it is
+  # a config edit rather than a rebuild.
+  TREMOR_PUBLIC = "1"
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+
+  # The study is static and the market routes are cached, so an idle hour
+  # costs nothing: Fly stops the machine and starts it on the next request.
+  # A cold start is a few seconds of Python import, which is the right
+  # trade for a page nobody is reading at 04:00.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # One connection limit rather than many machines. The TTL cache is
+  # per-process, so a second machine doubles the yfinance traffic the cache
+  # exists to prevent; scale up only after moving that cache out of memory.
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 40
+    hard_limit = 80
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/api/mode"
+
+[[vm]]
+  # Lean image: no torch, no transformers, no faster-whisper. pandas and a
+  # 32-row study fit comfortably. Raise this before enabling any route that
+  # loads a model.
+  size = "shared-cpu-1x"
+  memory = "512mb"

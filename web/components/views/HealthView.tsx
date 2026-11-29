@@ -44,7 +44,7 @@ function rank(name: string): number {
 export default function HealthView() {
   const [state, setState] = useState<
     | { kind: "loading" }
-    | { kind: "ready"; rows: ConnectorHealth[]; ok: boolean }
+    | { kind: "ready"; rows: ConnectorHealth[]; ok: boolean; isPublic: boolean }
     | { kind: "error"; detail: string }
   >({ kind: "loading" });
 
@@ -52,7 +52,9 @@ export default function HealthView() {
     let cancelled = false;
     getHealth()
       .then((r) => {
-        if (!cancelled) setState({ kind: "ready", rows: r.connectors, ok: r.ok });
+        if (!cancelled) {
+          setState({ kind: "ready", rows: r.connectors, ok: r.ok, isPublic: r.public === true });
+        }
       })
       .catch((e: unknown) => {
         if (!cancelled) {
@@ -85,13 +87,34 @@ export default function HealthView() {
           {state.kind === "ready" ? (
             <p
               className="probe__verdict"
-              style={{ color: down.length ? "var(--signal-miss)" : "var(--signal-hit)" }}
+              style={{
+                color:
+                  down.length && !state.isPublic
+                    ? "var(--signal-miss)"
+                    : down.length
+                      ? "var(--ink-mid)"
+                      : "var(--signal-hit)",
+              }}
             >
               {down.length === 0
                 ? `All ${rows.length} boundaries answered.`
                 : `${down.length} of ${rows.length} did not answer: ${down
                     .map((d) => d.name)
                     .join(", ")}.`}
+            </p>
+          ) : null}
+
+          {/* A red probe on the hosted build would be a lie by omission:
+              those models are absent on purpose, because the routes that
+              would load them are refused. Saying so turns a page that looks
+              broken into one that explains the deployment. */}
+          {state.kind === "ready" && state.isPublic ? (
+            <p className="probe__note">
+              This is the hosted build. The transcription and acoustic models are not
+              installed, because the routes that load them are disabled — an open
+              Whisper endpoint spends the host&rsquo;s CPU on anyone who asks. Every
+              score shown elsewhere in this platform was computed before this
+              container existed, by the full stack, and shipped here as data.
             </p>
           ) : null}
 

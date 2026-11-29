@@ -1,0 +1,118 @@
+# Deploying the hosted build
+
+The container serves the study, the calls, the market terminal and the stack
+probe. It does not transcribe. That is the whole shape of it, and the rest of
+this file is why and how.
+
+## What goes up, and what does not
+
+| Route | Hosted | Why |
+|---|---|---|
+| `/api/panel`, `/api/calls/{id}` | yes | the completed study, read from CSVs in `out_real/` |
+| `/api/candles`, `/api/intraday`, `/api/tape`, `/api/market` | yes | live yfinance, behind a short TTL cache |
+| `/api/health`, `/api/mode` | yes | the probe, and which build this is |
+| `/api/transcribe` | **403** | runs Whisper on whatever arrives |
+| `/api/listen/*`, `/ws/transcribe` | **403** | same, per three-second chunk |
+
+`TREMOR_PUBLIC=1` is what makes the difference. Middleware refuses the
+disabled paths before the request body is read, so a 200 MB upload is
+turned away rather than received and then rejected. The Live view asks
+`/api/mode` on load and stops offering what the build cannot do, instead of
+discovering it by getting a 403 after asking the visitor for a microphone.
+
+## Why there is no rate limiter
+
+Behind a platform proxy the remote address is the proxy's unless the
+forwarded headers are trusted, and trusting them without knowing the
+deployment is how a limiter becomes bypassable with one header. The cost
+this would bound is the upstream one — yfinance rate-limits and bans — and
+the TTL cache bounds that directly: ten seconds for intraday, sixty for the
+tape, both shorter than the client's own poll, so caching never makes the
+page staler than it would have been. The hundredth visitor in a quarter
+minute costs nothing upstream.
+
+Add a limiter when you know the proxy in front of this and can trust its
+headers. Until then it would be security theatre with a config file.
+
+## One process, one runtime
+
+Every route in the Next app prerenders, so `TREMOR_EXPORT=1 npm run build`
+writes static files to `web/out` and FastAPI serves them beside its own
+routes. The image has no Node in it. `/api` is same-origin rather than
+proxied, which also removes the baked-rewrite trap that bites locally:
+`rewrites()` is frozen into `routes-manifest.json` at build time, so a
+`--prod` run on a different API port silently talks to the wrong backend.
+There is no rewrite here to get wrong.
+
+## Why the image is small
+
+`torch`, `transformers`, `faster-whisper` and `librosa` are not installed.
+Every one of them is imported lazily inside the function that uses it, and
+in public mode none of those functions is reachable: transcription is
+refused at the edge, and the study that needed FinBERT already ran — its
+results ship as CSVs. The `public` extra in `pyproject.toml` is the runtime
+set. This is roughly 400 MB instead of roughly 3 GB, which is the
+difference between a cheap host and an expensive one.
+
+The Stack view still probes honestly and will report those four as absent.
+That is the truth about this container, not a fault in it.
+
+## Deploy to Fly
+
+```
+fly launch --no-deploy --copy-config    # once; edit `app` in fly.toml first
+fly deploy
+```
+
+`fly.toml` asks for `shared-cpu-1x` with 512 MB and lets the machine stop
+when idle, so an unread hour costs nothing and a cold start is a few
+seconds of Python import.
+
+Keep it to one machine. The TTL cache is per-process, so a second machine
+doubles the yfinance traffic the cache exists to prevent. Move the cache out
+of memory before scaling out.
+
+## Deploy anywhere else
+
+The image takes `$PORT` and needs nothing else:
+
+```
+docker build -t tremor .
+docker run -p 8080:8080 -e PORT=8080 tremor
+```
+
+Render, Railway, Cloud Run and Container Apps all take that directly. On
+Cloud Run set concurrency to 40 and minimum instances to 0 to match the Fly
+settings above.
+
+## Before the first deploy
+
+1. The study must be in `out_real/` — `merged.csv`, `test_results.csv`,
+   `summary.json`. The image copies them; nothing in the container
+   recomputes them. Regenerate with `python scripts/run_transcript_study.py`.
+2. Check what you are publishing. The panel names real companies and real
+   chief executives with a vocal-stress score attached. The finding is a
+   null result and the page says so in its first line, but it is still a
+   measurement published about named people. Read the verdict page once
+   before the hostname is public.
+3. Rename `app` in `fly.toml`. It is the hostname.
+
+## Verifying a deployment
+
+```
+curl -s https://YOUR-HOST/api/mode
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://YOUR-HOST/api/transcribe   # 403
+curl -s -o /dev/null -w '%{http_code}\n' https://YOUR-HOST/api/panel                # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://YOUR-HOST/nope                     # 404
+```
+
+The last one should return the product's own 404 page, not a server default:
+FastAPI serves the export's `404.html` for unknown paths.
+
+## Running the whole tool
+
+Nothing above applies locally. `python scripts/run_platform.py` starts the
+API and the Next dev server with every route enabled, microphone included.
+`--prod` uses a production build instead; preflight will tell you if a port
+is held or if the build's baked API port disagrees with the one you asked
+for.

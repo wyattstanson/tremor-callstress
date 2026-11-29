@@ -25,3 +25,4 @@
 - web/app/tokens.css is generated from callstress/tremor.py; hand edits vanish on the next gen_web_tokens.py run.
 - Artifacts block every external stylesheet but fonts.googleapis.com (CSP, silent); inline other faces as data URIs.
 - Windows App Control intermittently blocks scipy's _max_len_seq_inner DLL; pyin then skips and f0 keys vanish. Re-run.
+- Patching builtins.__import__ does not block importlib.import_module; use a sys.meta_path finder, or a subprocess.

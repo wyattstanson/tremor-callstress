@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   listenChunk,
+  getMode,
   listenStart,
   listenStop,
   transcribe,
   type Acoustics,
+  type Mode,
   type Transcript,
 } from "@/lib/api";
 import { MicRecorder } from "@/lib/mic";
@@ -53,6 +55,21 @@ export default function LiveView() {
   const input = useRef<HTMLInputElement>(null);
   const startedAt = useRef<number>(0);
   const [elapsed, setElapsed] = useState(0);
+
+  // Asked once, before anything is offered. A visitor who finds out the
+  // hosted build has no transcription by getting a 403 from the record
+  // button has already been asked for their microphone.
+  const [mode, setMode] = useState<Mode | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getMode()
+      .then((m) => !cancelled && setMode(m))
+      .catch(() => !cancelled && setMode(null));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const offline = mode !== null && !mode.transcription;
 
   const [mic, setMic] = useState<MicState>("off");
   const [micError, setMicError] = useState<string | null>(null);
@@ -178,7 +195,7 @@ export default function LiveView() {
                 type="button"
                 className={mic === "on" ? "rec__btn rec__btn--on" : "rec__btn"}
                 onClick={() => (mic === "on" ? void stopMic() : void startMic())}
-                disabled={mic === "starting" || mic === "stopping"}
+                disabled={offline || mic === "starting" || mic === "stopping"}
                 aria-pressed={mic === "on"}
               >
                 <span className="rec__dot" aria-hidden="true" />
@@ -200,7 +217,15 @@ export default function LiveView() {
               <span className="rec__clock data-sm mono-nums">{clock(heard)}</span>
             </div>
 
-            {micError ? (
+            {offline ? (
+              <p className="note rec__hint">
+                This is the hosted build, which does not transcribe. Whisper runs on
+                the CPU of whoever hosts it, so an open microphone endpoint is a
+                stranger&rsquo;s button for spending someone else&rsquo;s money. Clone the
+                repository and run <code className="data-md">python scripts/run_platform.py</code>{" "}
+                for the whole tool, microphone included.
+              </p>
+            ) : micError ? (
               <p className="note rec__err">{micError}</p>
             ) : (
               <p className="note rec__hint">
@@ -295,7 +320,7 @@ export default function LiveView() {
                 type="button"
                 className="btn btn--primary"
                 onClick={() => input.current?.click()}
-                disabled={status.kind === "running"}
+                disabled={offline || status.kind === "running"}
               >
                 {status.kind === "running" ? "Transcribing…" : "Choose a recording"}
               </button>
