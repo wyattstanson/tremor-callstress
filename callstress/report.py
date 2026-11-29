@@ -673,7 +673,10 @@ def write_html_report(
     parts: list[str] = [
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-        "<title>Tremor: earnings call stress report</title>",
+        # A name, not a caption. This is the browser tab and, when the
+        # report is published, the gallery card, where an explanation
+        # after a colon reads as filler.
+        "<title>Tremor Call Stress Study</title>",
         _FONT_LINK,
         f"<style>{_css()}</style></head><body><div class='wrap'>",
         # ---- header ----

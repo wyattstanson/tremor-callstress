@@ -23,3 +23,5 @@
 - Next bakes rewrites() into .next/routes-manifest.json at build; TREMOR_API at `next start` is ignored (run_platform preflight).
 - A grid with only grid-template-rows gets an auto column = max-content; an SVG viewBox then blows the layout out (globals.css .term).
 - web/app/tokens.css is generated from callstress/tremor.py; hand edits vanish on the next gen_web_tokens.py run.
+- Artifacts block every external stylesheet but fonts.googleapis.com (CSP, silent); inline other faces as data URIs.
+- Windows App Control intermittently blocks scipy's _max_len_seq_inner DLL; pyin then skips and f0 keys vanish. Re-run.
