@@ -101,8 +101,7 @@ export default function VerdictView({
       <section className="band band--panel">
         <Reveal>
         <div className="inner">
-          <span className="label">01 — Read this first</span>
-          <h2 className="display-md" style={{ marginTop: "var(--space-3)" }}>
+          <h2 className="display-md">
             Every reason these numbers might mislead you
           </h2>
           <ul style={{ marginTop: "var(--space-6)", paddingLeft: "var(--space-5)" }}>
@@ -124,8 +123,7 @@ export default function VerdictView({
       <section className="band band--base">
         <Reveal>
         <div className="inner">
-          <span className="label">02 — Predictive test</span>
-          <h2 className="display-md" style={{ marginTop: "var(--space-3)" }}>
+          <h2 className="display-md">
             Did the tremor call the move?
           </h2>
           <p className="note" style={{ marginTop: "var(--space-3)" }}>
@@ -195,8 +193,7 @@ export default function VerdictView({
         <section className="band band--tight band--panel">
           <Reveal>
           <div className="inner">
-            <span className="label">03 — Excluded</span>
-            <h2 className="display-md" style={{ marginTop: "var(--space-3)" }}>
+            <h2 className="display-md">
               {panel.excluded.length} calls could not be scored
             </h2>
             <p className="note" style={{ marginTop: "var(--space-3)" }}>
