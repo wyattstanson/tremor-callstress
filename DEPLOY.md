@@ -57,7 +57,35 @@ difference between a cheap host and an expensive one.
 The Stack view still probes honestly and will report those four as absent.
 That is the truth about this container, not a fault in it.
 
+## Deploy to Render (no card)
+
+Render's free web service needs no payment method, which is why it is the
+primary target. `render.yaml` at the repo root is a Blueprint: Render reads
+it and builds the image from the Dockerfile on its own servers, so nothing
+here needs Docker locally.
+
+1. Push the repo to GitHub. **Keep it private.** It tracks real earnings-call
+   transcripts under `data/transcripts/` and a saved Motley Fool page under
+   `data/fool/`; that is third-party text, fine to store, not to publish. The
+   deployed site does not serve them: the image copies only `out_real/`.
+2. On render.com: New, then Blueprint, then pick the repo. Render finds
+   `render.yaml` and proposes one free web service, `tremor-callstress`.
+3. Apply. The first build takes a few minutes; later pushes redeploy on
+   their own.
+
+Free-plan limits worth knowing: 512 MB RAM and 0.1 CPU, which the lean image
+fits; it sleeps after 15 minutes without traffic and takes about a minute to
+wake, so the first visitor after a quiet spell waits.
+
+`PORT` is not set in the Blueprint on purpose. Render injects `PORT=10000`,
+which overrides the image's default of 8080, and the container binds
+`0.0.0.0:$PORT`.
+
 ## Deploy to Fly
+
+Fly needs a card for new accounts and has no free tier for them (December
+2026), so this is the paid alternative rather than the default.
+
 
 ```
 fly launch --no-deploy --copy-config    # once; edit `app` in fly.toml first

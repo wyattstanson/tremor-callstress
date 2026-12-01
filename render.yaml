@@ -1,0 +1,34 @@
+# Render Blueprint for the hosted read-only build.
+#
+# Render rather than Fly because Render's free web service needs no card,
+# and Fly no longer has a free tier for new accounts (December 2026). The
+# image is the same Dockerfile either way.
+#
+# PORT is deliberately not set here. Render injects PORT=10000 at runtime,
+# which overrides the Dockerfile's ENV PORT=8080, and the container binds
+# 0.0.0.0:$PORT — so the two agree with nothing to configure. Setting it
+# here as well would be a second place for them to disagree.
+#
+# Free-plan facts that shape this (checked against render.com/docs, Dec 2026):
+#   512 MB RAM, 0.1 CPU, 750 instance hours a month per workspace;
+#   spins down after 15 minutes without traffic, about a minute to wake.
+# The lean image (no torch, transformers, faster-whisper or librosa) fits.
+
+services:
+  - type: web
+    name: tremor-callstress
+    runtime: docker
+    plan: free
+    # Near the exchange whose closes the market routes serve.
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # The platform's own probe: a 200 here means the app imported and is
+    # serving, not merely that a socket is open.
+    healthCheckPath: /api/mode
+    envVars:
+      # Refuses /api/transcribe and the live-listen routes before the request
+      # body is read. Also set in the Dockerfile; repeated here so turning it
+      # off is a dashboard change, not a rebuild.
+      - key: TREMOR_PUBLIC
+        value: "1"

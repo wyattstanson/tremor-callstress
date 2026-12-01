@@ -18,3 +18,8 @@ out_synthetic/
 
 # Build metadata from `pip install .`; regenerated on demand.
 *.egg-info/
+
+# Local environment files can hold real credentials; only the template is tracked.
+.env
+.env.*
+!.env.example
