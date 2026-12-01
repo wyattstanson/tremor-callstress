@@ -59,28 +59,37 @@ a {
   margin: 0;
   text-wrap: balance;
 }
+/* 500, not 700. The faces ship 400, 500 and 600 only, so 700 was a bold
+   the browser faked by smearing the outlines, and every heading outside
+   the hero carried it. That smear is most of why those screens looked
+   generated. */
 .display-lg {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 4.2vw, 3rem);
-  line-height: 1.05;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
+  line-height: 1.03;
+  font-weight: 500;
+  letter-spacing: -0.032em;
   margin: 0;
+  text-wrap: balance;
 }
 .display-md {
   font-family: var(--font-display);
-  font-size: 2rem;
-  line-height: 1.12;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.6rem, 2.6vw, 2.125rem);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.025em;
   margin: 0;
+  text-wrap: balance;
 }
+/* The hero's eyebrow voice: mono, small, tracked out. One voice for every
+   small heading, instead of a sans label that belonged to no one. */
 .label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--ink-mid);
+  color: var(--ink-lo);
 }
 .caption {
   font-size: 0.6875rem;
@@ -225,11 +234,7 @@ a {
 .hero__inner {
   position: relative;
 }
-.hero__verdict {
-  display: block;
-  color: var(--vcolor, var(--market-flat));
-  margin-bottom: var(--space-5);
-}
+
 .hero__lede {
   margin: var(--space-6) 0 0;
   font-size: clamp(1rem, 1.6vw, 1.25rem);
@@ -237,12 +242,6 @@ a {
   font-weight: 500;
   color: var(--ink-mid);
   max-width: 54ch;
-}
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin-top: var(--space-10);
 }
 
 /* ---------- buttons ---------- */
@@ -265,24 +264,23 @@ a {
 .btn:active {
   transform: translateY(1px);
 }
-/* The acid CTA, taken from Possible Finance. market-up is the palette's green
-   and already means "good news" in this product, so the page gains a loud
-   action without inventing a colour. */
+/* One button system, the hero's. The green primary this used to be was a
+   second CTA language that appeared only on the Live screen, in a colour
+   that means "the price went up" everywhere else in the product. */
 .btn--primary {
-  background: var(--market-up);
-  color: var(--ink-inverse);
+  background: #f4f6f8;
+  color: #0a0e15;
 }
 .btn--primary:hover {
-  background: color-mix(in srgb, var(--market-up) 86%, white);
+  background: #ffffff;
 }
 .btn--ghost {
-  background: transparent;
+  background: rgb(255 255 255 / 0.06);
   color: var(--ink-hi);
-  border-color: var(--border-strong);
+  border-color: rgb(255 255 255 / 0.2);
 }
 .btn--ghost:hover {
-  border-color: var(--brand);
-  color: var(--brand-text);
+  background: rgb(255 255 255 / 0.12);
 }
 .btn:disabled {
   opacity: 0.45;
@@ -316,21 +314,6 @@ a {
   margin-top: var(--space-2);
 }
 
-/* ---------- stress ramp ---------- */
-.ramp__bar {
-  height: 6px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-}
-.ramp__keys {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
 /* ---------- tables ---------- */
 .tablewrap {
   overflow-x: auto;
@@ -347,14 +330,24 @@ td {
   padding: var(--space-3) var(--space-4);
   white-space: nowrap;
 }
+/* Headers in the eyebrow voice over a single rule, not a filled grey bar:
+   the filled bar is the stock dashboard table and it outweighed the data. */
 th {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-mid);
-  background: var(--surface-raised);
+  color: var(--ink-lo);
+  background: transparent;
   border-bottom: 1px solid var(--border-strong);
+  padding-block: 0.9rem;
+}
+tbody tr td {
+  transition: background 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-panel) 85%, transparent);
 }
 td {
   border-bottom: 1px solid var(--border-subtle);
@@ -376,34 +369,46 @@ td.text {
   white-space: normal;
 }
 tr.placebo td {
-  background: var(--surface-base);
-  color: var(--ink-mid);
+  color: var(--ink-lo);
 }
+/* A table that sits on the page rather than in a box. */
+.tablewrap--bare {
+  border: 0;
+  border-radius: 0;
+}
+.tablewrap--bare th:first-child,
+.tablewrap--bare td:first-child { padding-left: 0; }
+.tablewrap--bare th:last-child,
+.tablewrap--bare td:last-child { padding-right: 0; }
 .up { color: var(--market-up); }
 .down { color: var(--market-down); }
 .flat { color: var(--market-flat); }
 
-/* ---------- pills ----------
-   Hue on the dot, never as a small-text fill: in the Daylight theme the
+/* ---------- band chips ----------
+   Hue on the mark, never as a small-text fill: in the Daylight theme the
    stress tokens are dark text-grade colours and fail AA behind a label. The
-   dot is a graphical object and only needs 3:1. */
-.pill {
+   mark is a graphical object and only needs 3:1.
+
+   These were `.pill`, and so was the hero's button, declared 1,100 lines
+   later. The later rule won, so every band label in the Calls table
+   rendered with a button's padding and type: thirty-two fat lozenges down
+   one column. Different names now, because they are different things. */
+.chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 3px var(--space-3) 3px var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  color: var(--ink-hi);
-  font-size: 0.75rem;
-  font-weight: 600;
+  gap: 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-mid);
+  white-space: nowrap;
 }
-.pill__dot {
-  width: 7px;
-  height: 7px;
+.chip i {
+  width: 8px;
+  height: 8px;
   flex: none;
-  border-radius: var(--radius-pill);
-  background: var(--pill-dot, var(--market-flat));
+  border-radius: 2px;
+  background: var(--chip, var(--market-flat));
 }
 
 /* ---------- signed bars ---------- */
@@ -435,27 +440,9 @@ tr.placebo td {
   to { transform: scaleX(1); }
 }
 
-/* ---------- cards ---------- */
-.card {
-  background: var(--surface-panel);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-}
-.grid {
-  display: grid;
-  gap: var(--space-5);
-}
-.grid--2 { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); }
-
-/* ---------- view transitions ---------- */
-.view {
-  animation: viewIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes viewIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
+/* ---------- view transitions ----------
+   The keyed Motion wrapper in page.tsx owns the crossfade. A CSS entrance
+   here as well ran a second lift on top of it. */
 
 /* ---------- the dock ----------
    A macOS-style dock: floating, translucent, with neighbour magnification.
@@ -570,33 +557,6 @@ tr.placebo td {
   to { opacity: 1; transform: none; }
 }
 
-.dropzone {
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: var(--space-12) var(--space-6);
-  text-align: center;
-  transition: border-color 160ms ease, background 160ms ease;
-}
-.dropzone[data-over="true"] {
-  border-color: var(--brand);
-  background: var(--brand-muted);
-}
-
-/* ---------- health ---------- */
-.health__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.health__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: var(--radius-pill);
-  flex: none;
-}
-
 /* ---------- motion preference ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -624,7 +584,6 @@ tr.placebo td {
   .dock__item { width: 44px; height: 44px; }
   .feed__line { grid-template-columns: 4.5rem 1fr; }
 }
-
 
 /* ---------- market terminal ----------
    Amber on black, the way a trading terminal has looked since the phosphor
@@ -1095,18 +1054,7 @@ tr.placebo td {
 }
 
 /* ---------- live recorder ---------- */
-.rec {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface-panel);
-  padding: var(--space-6);
-}
-.rec__top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-}
+
 .rec__btn {
   display: inline-flex;
   align-items: center;
@@ -1144,64 +1092,11 @@ tr.placebo td {
   50% { opacity: 0.4; transform: scale(0.8); }
 }
 
-.rec__meter {
-  flex: 1;
-  min-width: 8rem;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  overflow: hidden;
-}
-.rec__meter span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--market-up), var(--brand));
-  transform-origin: left center;
-  /* Transform, never width: the meter updates many times a second and
-     animating width would relayout the row each time. */
-  transition: transform 90ms linear;
-}
-.rec__level,
-.rec__clock { color: var(--ink-lo); flex: none; }
-.rec__hint { margin-top: var(--space-4); }
-.rec__err { margin-top: var(--space-4); color: var(--signal-miss); }
-
-.rec__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 1px;
-  background: var(--border-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  margin-top: var(--space-6);
-}
-.rec__cell {
-  background: var(--surface-base);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.rec__caveat {
-  margin-top: var(--space-5);
-  /* No coloured left stripe. It is the standard callout tell, and a bar of
-     accent down the side of a paragraph says "notice me" without saying
-     anything; the sentence already does the work. A hairline rule above it
-     separates it from the readings it qualifies. */
-  padding: var(--space-5) 0 0;
-  border-top: 1px solid var(--border-subtle);
-  color: var(--ink-mid);
-  font-size: 0.875rem;
-  line-height: 1.6;
-  max-width: 76ch;
-}
-.rec__caveat b { color: var(--ink-hi); }
 .rec__feed { margin-top: var(--space-6); max-height: 22rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .rec__btn--on .rec__dot { animation: none; }
-  .rec__meter span { transition: none; }
+  
 }
 
 /* ---------- utilities ---------- */
@@ -1255,113 +1150,10 @@ tr.placebo td {
   .skel { animation: none; background: var(--surface-raised); }
 }
 
-/* ---------- band key ----------
-   Five chips, not a gradient. The bands are percentile bins, so a
-   continuous ramp would imply a measured scale the number does not have. */
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3) var(--space-5);
-  margin: var(--space-10) 0 0;
-}
-.key__title {
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-lo);
-  margin: 0;
-}
-.key__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--ink-mid);
-}
-.key__item i {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  flex: none;
-}
-.key__note {
-  margin: 0;
-  flex-basis: 100%;
-  font-size: 0.75rem;
-  color: var(--ink-lo);
-}
-
-/* ---------- stack probe ----------
-   A numbered rail, because these are stages in an order and the order is
-   the argument the view is making. */
-.probe {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--border-subtle);
-}
-.probe__row {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-  gap: var(--space-4);
-  align-items: baseline;
-  padding: var(--space-5) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.probe__n {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--ink-lo);
-  font-variant-numeric: tabular-nums;
-}
-.probe__body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.probe__name {
-  font-family: var(--font-mono);
-  font-size: 0.9375rem;
-  color: var(--ink-hi);
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.probe__flag {
-  font-family: var(--font-sans);
-  font-style: normal;
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--market-flat);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  padding: 1px 6px;
-}
-.probe__role { font-size: 0.875rem; color: var(--ink-mid); }
-.probe__detail { font-size: 0.75rem; color: var(--ink-lo); word-break: break-word; }
-.probe__ver {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  color: var(--ink-lo);
-  white-space: nowrap;
-}
 /* A failed probe is named in words above; the rule is a second channel, not
    the only one. */
-.probe__row--down { border-bottom-color: var(--signal-miss); }
-.probe__row--down .probe__name { color: var(--signal-miss); }
-.probe__verdict {
-  margin-top: var(--space-6);
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
+
 .probe__err { margin-top: var(--space-6); color: var(--signal-miss); }
-.probe__foot {
-  margin-top: var(--space-8);
-  max-width: 68ch;
-  color: var(--ink-lo);
-  font-size: 0.875rem;
-  line-height: 1.65;
-}
 
 /* ---------- not found ---------- */
 .nf { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-subtle); }
@@ -1384,8 +1176,8 @@ tr.placebo td {
 .nf__href { font-size: 0.8125rem; color: var(--ink-lo); }
 
 @media (max-width: 640px) {
-  .probe__row { grid-template-columns: 2rem minmax(0, 1fr); }
-  .probe__ver { grid-column: 2; }
+  
+  
   .nf a { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 }
 
@@ -1431,18 +1223,6 @@ tr.placebo td {
   .seg__btn { transition: none; }
 }
 
-.probe__note {
-  margin-top: var(--space-4);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-panel);
-  color: var(--ink-mid);
-  font-size: 0.875rem;
-  line-height: 1.65;
-  max-width: 72ch;
-}
-
 /* ---------- photo hero ---------- */
 .xhero {
   position: relative;
@@ -1475,33 +1255,34 @@ tr.placebo td {
   font-size: clamp(2.75rem, 6.4vw, 5.75rem); line-height: 1.02; letter-spacing: -0.035em;
   color: #f4f6f8; text-wrap: balance;
 }
-.xhero__mask { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.08em; }
-.xhero__word { display: inline-block; }
 .xhero__lede {
   margin: 1.5rem 0 0; max-width: 46ch; font-size: clamp(1rem, 1.3vw, 1.2rem);
   line-height: 1.55; color: rgb(255 255 255 / 0.78);
 }
 .xhero__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2.25rem; }
-.pill {
+.cta {
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 0.85rem 1.6rem; border-radius: 999px; font-weight: 500; font-size: 0.95rem;
-  white-space: nowrap; text-decoration: none;
+  padding: 0.85rem 1.6rem; border-radius: 999px; border: 1px solid transparent;
+  font: inherit; font-weight: 500; font-size: 0.95rem;
+  white-space: nowrap; text-decoration: none; cursor: pointer;
   transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.pill:active { transform: scale(0.98); }
-.pill--solid { background: #f4f6f8; color: #0a0e15; }
-.pill--solid:hover { background: #ffffff; }
-.pill--glass {
-  color: #f4f6f8; border: 1px solid rgb(255 255 255 / 0.28);
+.cta:hover { transform: translateY(-1px); }
+.cta:active { transform: scale(0.98); }
+.cta:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.cta--solid { background: #f4f6f8; color: #0a0e15; }
+.cta--solid:hover:not(:disabled) { background: #ffffff; }
+.cta--glass {
+  color: #f4f6f8; border-color: rgb(255 255 255 / 0.28);
   background: rgb(255 255 255 / 0.08); backdrop-filter: blur(14px) saturate(140%);
 }
-.pill--glass:hover { background: rgb(255 255 255 / 0.16); }
-.verbatim { margin: 0; max-width: 72ch; font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; color: var(--ink-lo); }
+.cta--glass:hover { background: rgb(255 255 255 / 0.16); }
+
 @media (max-width: 767px) {
   .xhero__img { object-position: 70% 40%; }
   .xhero__scrim { background: linear-gradient(180deg, rgb(10 14 21 / 0.4) 0%, rgb(10 14 21 / 0.55) 50%, var(--surface-base) 100%); }
 }
-@media (prefers-reduced-transparency: reduce) { .pill--glass { backdrop-filter: none; background: rgb(10 14 21 / 0.85); } }
+@media (prefers-reduced-transparency: reduce) { .cta--glass { backdrop-filter: none; background: rgb(10 14 21 / 0.85); } }
 
 /* ---------- masthead over the hero ----------
    Clear while it sits on the photograph, filled once the page scrolls under

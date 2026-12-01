@@ -31,3 +31,5 @@
 - AF_UNIX sockets under %LOCALAPPDATA% break (Error 1920) since Nov 2026 updates, restart or not; Docker Desktop can't start. Build on Render.
 - A blocklist import test misses deps the dev venv has; test_lean_runtime allowlists the public extra closure instead.
 - pip install ".[public]" also installs base deps (extras add, never replace); Dockerfile uses public_requirements.py.
+- whileInView on a word inside an overflow:hidden mask never fires (fully clipped); Title.tsx observes the heading.
+- object-position can't reframe a photo on a plate wider than it; PageHead frames by zoom + transform-origin.

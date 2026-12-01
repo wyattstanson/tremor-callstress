@@ -1,20 +1,16 @@
 "use client";
 
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { useRef } from "react";
 import type { Panel } from "@/lib/api";
 import { pct, moveClass } from "@/lib/api";
-import { Voiceprint } from "@/components/Icons";
-import { headlineFor, sharedReason } from "@/lib/panel";
+import { groupExcluded, headlineFor, sharedReason } from "@/lib/panel";
+import Chapter from "@/components/Chapter";
 import Hero from "@/components/Hero";
+import RhoChart from "@/components/RhoChart";
 import CountUp from "@/components/motion/CountUp";
-import Reveal from "@/components/motion/Reveal";
-
-const RAMP = [
-  ["stress-calm", "Calm"],
-  ["stress-composed", "Composed"],
-  ["stress-elevated", "Elevated"],
-  ["stress-strained", "Strained"],
-  ["stress-acute", "Acute"],
-] as const;
+import Reveal, { EASE } from "@/components/motion/Reveal";
+import Title from "@/components/motion/Title";
 
 /**
  * Which token colours the verdict.
@@ -54,118 +50,93 @@ export default function VerdictView({
       />
 
       {/* The verdict exactly as the study wrote it, so the plain-English
-          headline above never stands in for it. */}
-      <section className="band band--tight band--base">
-        <Reveal>
-        <div className="inner">
-          <p className="verbatim">{panel.verdict}</p>
-        </div>
+          headline above never stands in for it. Set as a record, with its
+          source and time, because that is what it is. */}
+      <section className="record">
+        <Reveal className="inner record__row">
+          <span className="eyebrow eyebrow--quiet">
+            <i aria-hidden="true" />
+            As the study wrote it
+          </span>
+          <p className="record__text">{panel.verdict}</p>
+          <span className="record__when mono-nums">
+            {new Date(panel.generated_at).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </span>
         </Reveal>
       </section>
 
-      {/* Evidence strip. */}
-      <section className="band band--tight band--base">
-        <Reveal>
+      {/* The four numbers that bound the claim, set as large as the claim. */}
+      <section className="figs-band">
         <div className="inner">
-          <div className="strip">
-            <Stat
+          <div className="figs">
+            <Figure
+              i={0}
               label="Calls scored"
-              value={String(panel.n_calls)}
+              value={panel.n_calls}
               foot={
                 panel.cleared_floor
                   ? `clears the ${panel.min_calls_required}-call floor`
                   : `floor for inference is ${panel.min_calls_required}`
               }
             />
-            <Stat
-              label="Companies"
-              value={String(panel.n_companies)}
-              foot="quarters of one company are not independent"
-            />
-            <Stat
-              label="Tests run"
-              value={String(panel.n_tests)}
-              foot="no multiple-comparison correction"
-            />
-            <Stat
-              label="Excluded"
-              value={String(panel.excluded.length)}
-              foot="CEO delivered no prepared remarks"
-            />
+            <Figure i={1} label="Companies" value={panel.n_companies} foot="quarters of one company are not independent" />
+            <Figure i={2} label="Tests run" value={panel.n_tests} foot="no multiple-comparison correction" />
+            <Figure i={3} label="Excluded" value={panel.excluded.length} foot="CEO delivered no prepared remarks" />
           </div>
         </div>
-        </Reveal>
       </section>
 
-      {/* Caveats before the numbers. Always. */}
-      <section className="band band--panel">
-        <Reveal>
-        <div className="inner">
-          <h2 className="display-md">
-            Every reason these numbers might mislead you
-          </h2>
-          <ul style={{ marginTop: "var(--space-6)", paddingLeft: "var(--space-5)" }}>
-            {panel.caveats.map((c) => (
-              <li
-                key={c}
-                className="note"
-                style={{ marginBottom: "var(--space-3)", maxWidth: "72ch" }}
-              >
-                {c}
-              </li>
-            ))}
-          </ul>
-        </div>
-        </Reveal>
-      </section>
-
-      {/* The test. */}
-      <section className="band band--base">
-        <Reveal>
-        <div className="inner">
-          <h2 className="display-md">
-            Did the tremor call the move?
-          </h2>
-          <p className="note" style={{ marginTop: "var(--space-3)" }}>
+      <Chapter
+        id="test"
+        n="01"
+        kicker="The test"
+        title="Did the tremor call the move?"
+        lede={
+          <p>
             One row per event window. The placebo covers the five trading days{" "}
-            <em>before</em> the call, which the score cannot possibly predict. If the
-            placebo were significant, the score would be tracking something already in
-            the price.
+            <em>before</em> the call, which the score cannot possibly predict. If the placebo
+            were significant, the score would be tracking something already in the price.
           </p>
+        }
+      >
+        <Reveal>
+          <RhoChart windows={panel.windows} />
+        </Reveal>
 
-          <div className="tablewrap" style={{ marginTop: "var(--space-6)" }}>
+        <Reveal delay={0.1}>
+          <div className="tablewrap tablewrap--bare">
             <table>
+              {/* Spearman's rho is in the plot above, to three places, so it
+                  is not repeated here. This table is what the plot cannot
+                  show: the returns of the most and least stressed thirds,
+                  and the permutation test on their spread. */}
+              <caption className="sr-only">
+                Mean abnormal return of the most and least stressed thirds of the panel, per window,
+                with the permutation p-value of the spread
+              </caption>
               <thead>
                 <tr>
-                  <th>Window</th>
-                  <th>n</th>
-                  <th>Spearman ρ</th>
-                  <th>Top tercile</th>
-                  <th>Bottom tercile</th>
-                  <th>Spread</th>
-                  <th>Permutation p</th>
+                  <th scope="col">Window</th>
+                  <th scope="col">n</th>
+                  <th scope="col" title="Mean abnormal return, most stressed third">Top ⅓</th>
+                  <th scope="col" title="Mean abnormal return, least stressed third">Bottom ⅓</th>
+                  <th scope="col">Spread</th>
+                  <th scope="col" title="Permutation test on the spread">Perm. p</th>
                 </tr>
               </thead>
               <tbody>
                 {panel.windows.map((w) => (
                   <tr key={w.window} className={w.is_placebo ? "placebo" : undefined}>
                     <td className="text">
-                      <strong>{w.window}</strong>{" "}
-                      {w.is_placebo ? (
-                        <span className="caption"> placebo</span>
-                      ) : null}
+                      <strong>{w.window}</strong>
+                      {w.is_placebo ? <span className="caption"> placebo</span> : null}
                     </td>
                     <td>{w.n}</td>
-                    <td>
-                      {w.spearman_rho >= 0 ? "+" : ""}
-                      {w.spearman_rho.toFixed(3)}
-                    </td>
-                    <td className={moveClass(w.top_tercile_car)}>
-                      {pct(w.top_tercile_car)}
-                    </td>
-                    <td className={moveClass(w.bottom_tercile_car)}>
-                      {pct(w.bottom_tercile_car)}
-                    </td>
+                    <td className={moveClass(w.top_tercile_car)}>{pct(w.top_tercile_car)}</td>
+                    <td className={moveClass(w.bottom_tercile_car)}>{pct(w.bottom_tercile_car)}</td>
                     <td className={moveClass(w.spread)}>{pct(w.spread)}</td>
                     <td style={{ color: w.significant ? "var(--stress-acute)" : undefined }}>
                       {w.permutation_p.toFixed(3)}
@@ -175,65 +146,54 @@ export default function VerdictView({
               </tbody>
             </table>
           </div>
+        </Reveal>
 
-          <p className="caption" style={{ marginTop: "var(--space-4)" }}>
-            {live.length} live window{live.length === 1 ? "" : "s"}, none significant at
-            p&lt;0.05 on the permutation test
+        <Reveal delay={0.15}>
+          <p className="chapter__foot">
+            Top and bottom ⅓ are the mean abnormal returns of the most and least stressed thirds
+            of the panel. {live.length} live window{live.length === 1 ? "" : "s"}, none significant at p&lt;0.05 on
+            the permutation test
             {placebo
               ? `; placebo p=${placebo.permutation_p.toFixed(3)}, so there is no confound to explain away a result that does not exist`
               : ""}
             .
           </p>
-        </div>
         </Reveal>
-      </section>
+      </Chapter>
 
-      {/* Excluded calls, named rather than quietly dropped. */}
+      {/* Caveats straight after the result. Before it would bury the
+          finding; anywhere later would bury the doubt. */}
+      <Chapter id="doubt" n="02" kicker="The doubt" title="Every reason these numbers might mislead you">
+        <ol className="doubts">
+          {panel.caveats.map((c, i) => (
+            <Reveal as="li" key={c} delay={i * 0.08} className="doubts__item">
+              <span className="doubts__n mono-nums">{String(i + 1).padStart(2, "0")}</span>
+              <p>{c}</p>
+            </Reveal>
+          ))}
+        </ol>
+      </Chapter>
+
       {panel.excluded.length > 0 ? (
-        <section className="band band--tight band--panel">
-          <Reveal>
-          <div className="inner">
-            <h2 className="display-md">
-              {panel.excluded.length} calls could not be scored
-            </h2>
-            <p className="note" style={{ marginTop: "var(--space-3)" }}>
-              At these companies the CFO or investor relations delivers the prepared
-              remarks and the CEO appears only in Q&amp;A. The within-call design needs
-              the same speaker in both sections, so there is no baseline. This is a
-              sample-selection property of real calls, not a parsing bug.
+        <Chapter
+          id="excluded"
+          n="03"
+          kicker="Left out"
+          title={`${panel.excluded.length} calls could not be scored`}
+          lede={
+            <p>
+              At these companies the CFO or investor relations delivers the prepared remarks
+              and the CEO appears only in Q&amp;A. The within-call design needs the same
+              speaker in both sections, so there is no baseline. This is a sample-selection
+              property of real calls, not a parsing bug.
             </p>
-            {/* Rows, not cards — and no column that says the same thing
-                every time.
-
-                This was a two-column grid of identical rounded boxes, one
-                per exclusion, each carrying a ticker, an id and the same
-                sentence: a list wearing a card's clothes, taking a screen
-                and a half to state one rule seven times. A table fixed the
-                density and kept the repetition, which is worse, because a
-                column of identical text reads as data until you read it.
-                So the reason is a column only when the reasons differ. */}
-            <ExcludedTable rows={panel.excluded} />
-          </div>
-          </Reveal>
-        </section>
+          }
+        >
+          <ExcludedList rows={panel.excluded} />
+        </Chapter>
       ) : null}
 
-      <section className="band band--tight band--base">
-        <Reveal>
-        <div className="inner" style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
-          <Voiceprint />
-          <p className="caption" style={{ margin: 0 }}>
-            Scored with no access to market data. Returns are joined only after the
-            score exists. Generated {new Date(panel.generated_at).toLocaleString()}.
-            {" "}Photograph by{" "}
-            <a href="https://unsplash.com/photos/man-standing-near-window-V64sA9jiK7o">
-              Eric Ward
-            </a>{" "}
-            on Unsplash.
-          </p>
-        </div>
-        </Reveal>
-      </section>
+      <Coda onNavigate={onNavigate} />
     </div>
   );
 }
@@ -241,48 +201,40 @@ export default function VerdictView({
 type Excluded = Panel["excluded"][number];
 
 /**
- * Excluded calls, with the reason column only when it carries information.
+ * Excluded calls, one line per company.
  *
- * Every exclusion in this panel has the same cause, so repeating it seven
- * times down a column is noise that looks like data. When they all agree the
- * sentence goes under the table once; when they do not, it becomes a column
- * and the differences are the point.
+ * The exclusion rule is about who delivers a company's prepared remarks, so
+ * a company is the unit: three lines say what seven rows said, and the
+ * quarters sit together where a reader can count them. The shared reason is
+ * said once underneath; if the reasons ever differ, each line carries its
+ * own and the difference is the point.
  */
-export function ExcludedTable({ rows }: { rows: Excluded[] }) {
+export function ExcludedList({ rows }: { rows: Excluded[] }) {
   const shared = sharedReason(rows);
+  const groups = groupExcluded(rows);
+  const reasonFor = (ticker: string) =>
+    rows.find((r) => r.ticker.toUpperCase() === ticker)?.reason || "no prepared remarks";
 
   return (
     <>
-      <div className="tablewrap" style={{ marginTop: "var(--space-6)" }}>
-        <table>
-          <caption className="sr-only">
-            Calls excluded from the panel, with the CEO who appeared only in Q&amp;A
-            {shared ? `. All were excluded because ${shared}` : ""}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Ticker</th>
-              <th scope="col">Call</th>
-              <th scope="col">CEO</th>
-              {shared ? null : <th scope="col">Reason</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((e) => (
-              <tr key={e.call_id}>
-                <td>{e.ticker}</td>
-                <td>{e.call_id}</td>
-                <td className="text">{e.ceo || "not identified"}</td>
-                {shared ? null : (
-                  <td className="text">{e.reason || "no prepared remarks"}</td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="exl">
+        {groups.map((g, i) => (
+          <Reveal as="li" key={g.ticker} delay={i * 0.08} className="exl__row">
+            <span className="exl__ticker mono-nums">{g.ticker}</span>
+            <span className="exl__ceo">{g.ceos.length ? g.ceos.join(", ") : "CEO not identified"}</span>
+            <span className="exl__periods">
+              {g.periods.map((p) => (
+                <span key={p} className="exl__q mono-nums">
+                  {p}
+                </span>
+              ))}
+            </span>
+            {shared ? null : <span className="exl__why">{reasonFor(g.ticker)}</span>}
+          </Reveal>
+        ))}
+      </ul>
       {shared ? (
-        <p className="caption" style={{ marginTop: "var(--space-4)" }}>
+        <p className="chapter__foot">
           All {rows.length}: {shared}.
         </p>
       ) : null}
@@ -290,17 +242,88 @@ export function ExcludedTable({ rows }: { rows: Excluded[] }) {
   );
 }
 
-function Stat({ label, value, foot }: { label: string; value: string; foot: string }) {
-  const n = Number(value);
+function Figure({ i, label, value, foot }: { i: number; label: string; value: number; foot: string }) {
+  const reduce = useReducedMotion();
   return (
-    <div className="stat">
-      <span className="label stat__label">{label}</span>
-      {Number.isFinite(n) && value.trim() !== "" ? (
-        <CountUp value={n} className="data-lg stat__value mono-nums" />
-      ) : (
-        <span className="data-lg stat__value mono-nums">{value}</span>
-      )}
-      <span className="caption stat__foot">{foot}</span>
+    <div className="fig">
+      <motion.span
+        className="fig__rule"
+        aria-hidden="true"
+        initial={reduce ? false : { scaleX: 0 }}
+        whileInView={{ scaleX: 1 }}
+        viewport={{ once: true, margin: "100000px 0px -8% 0px" }}
+        transition={{ duration: 1.1, delay: i * 0.1, ease: EASE }}
+      />
+      <Reveal delay={0.1 + i * 0.1} y={16}>
+        <span className="fig__label">{label}</span>
+        <CountUp value={value} className="fig__value mono-nums" />
+        <span className="fig__foot">{foot}</span>
+      </Reveal>
     </div>
+  );
+}
+
+/**
+ * The close: the same city, later.
+ *
+ * The page opened on the photograph and used to end on a caption in
+ * eleven-pixel type, which is a page that stops rather than finishes. The
+ * coda returns to the skyline, lower in the frame where the lights are, and
+ * hands the reader on to the two places they can go next, so the page ends
+ * on a choice instead of the bottom margin.
+ */
+function Coda({ onNavigate }: { onNavigate: (view: string) => void }) {
+  const ref = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const y = useTransform(scrollYProgress, [0, 1], ["-12%", "6%"]);
+
+  return (
+    <section ref={ref} className="coda" aria-labelledby="coda-title">
+      <motion.div className="coda__plate" style={reduce ? undefined : { y }} aria-hidden="true">
+        <picture>
+          <source type="image/webp" srcSet="/hero/skyline-1280.webp 1280w, /hero/skyline-2400.webp 2400w" sizes="100vw" />
+          <img src="/hero/skyline-1280.jpg" alt="" width={2400} height={1600} loading="lazy" className="coda__img" />
+        </picture>
+      </motion.div>
+      <div className="coda__scrim" aria-hidden="true" />
+      <div className="inner coda__copy">
+        <Title id="coda-title" className="coda__title" text="Scored before the price was known." />
+        <Reveal delay={0.3}>
+          <p className="coda__lede">
+            Every stress score was computed with no access to market data. Returns are joined only
+            after the score exists, and the pipeline refuses to run if a return-shaped column
+            ever reaches the features.
+          </p>
+          <div className="coda__actions">
+            <a
+              className="cta cta--solid"
+              href="#calls"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("calls");
+              }}
+            >
+              See the calls
+            </a>
+            <a
+              className="cta cta--glass"
+              href="#market"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("market");
+              }}
+            >
+              Open the terminal
+            </a>
+          </div>
+          <p className="coda__credit">
+            Photograph by{" "}
+            <a href="https://unsplash.com/photos/man-standing-near-window-V64sA9jiK7o">Eric Ward</a> on
+            Unsplash.
+          </p>
+        </Reveal>
+      </div>
+    </section>
   );
 }

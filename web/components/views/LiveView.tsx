@@ -14,6 +14,10 @@ import {
 } from "@/lib/api";
 import { MicRecorder } from "@/lib/mic";
 import { Voiceprint } from "@/components/Icons";
+import PageHead from "@/components/PageHead";
+import Reveal from "@/components/motion/Reveal";
+import Title from "@/components/motion/Title";
+import { mulberry32 } from "@/lib/seismo";
 
 type FileStatus =
   | { kind: "idle" }
@@ -175,22 +179,39 @@ export default function LiveView() {
 
   return (
     <div className="view">
-      <section className="band band--base">
-        <div className="inner">
-          <span className="label">Live</span>
-          <h1 className="display-lg" style={{ marginTop: "var(--space-3)" }}>
-            Listen, or transcribe a call
-          </h1>
-          <p className="note" style={{ marginTop: "var(--space-4)" }}>
-            Both paths run faster-whisper locally through the same connector the study
-            uses, so the platform and the research share one model, one cache and one
-            set of settings. Nothing is uploaded anywhere, and live audio is never
-            written to disk.
+      <PageHead
+        seed={23}
+        frame={{ origin: "0% 100%", zoom: 1.9 }}
+        eyebrow="Live · faster-whisper on this machine"
+        title="Listen, or transcribe a call"
+        lede={
+          <p>
+            Both paths run faster-whisper locally through the same connector the study uses, so
+            the platform and the research share one model, one cache and one set of settings.
+            Nothing is uploaded anywhere, and live audio is never written to disk.
           </p>
+        }
+      >
+        {offline ? (
+          <div className="offline">
+            <span className="tag">Hosted build · transcription off</span>
+            <p>
+              Whisper runs on the CPU of whoever hosts it, so an open microphone endpoint is a
+              stranger&rsquo;s button for spending someone else&rsquo;s money. Clone the repository
+              and run <code>python scripts/run_platform.py</code> for the whole tool, microphone
+              included.
+            </p>
+          </div>
+        ) : null}
+      </PageHead>
 
+      <section className="workband">
+        <div className="inner">
           {/* ---- microphone ---- */}
-          <div className="rec" style={{ marginTop: "var(--space-8)" }}>
-            <div className="rec__top">
+          <Reveal className={offline ? "instr instr--offline" : "instr"}>
+            <Oscillo level={meter} state={offline ? "offline" : mic === "on" ? "on" : "idle"} />
+
+            <div className="instr__bar">
               <button
                 type="button"
                 className={mic === "on" ? "rec__btn rec__btn--on" : "rec__btn"}
@@ -199,42 +220,32 @@ export default function LiveView() {
                 aria-pressed={mic === "on"}
               >
                 <span className="rec__dot" aria-hidden="true" />
-                {mic === "on"
-                  ? "Stop listening"
-                  : mic === "starting"
-                    ? "Opening the microphone…"
-                    : mic === "stopping"
-                      ? "Finishing…"
-                      : "Start listening"}
+                {offline
+                  ? "Microphone unavailable here"
+                  : mic === "on"
+                    ? "Stop listening"
+                    : mic === "starting"
+                      ? "Opening the microphone…"
+                      : mic === "stopping"
+                        ? "Finishing…"
+                        : "Start listening"}
               </button>
-
-              <div className="rec__meter" aria-hidden="true">
-                <span style={{ transform: `scaleX(${meter})` }} />
-              </div>
-              <span className="rec__level data-sm mono-nums">
+              <span className="instr__meta mono-nums">
                 {level <= -120 ? "–∞" : level.toFixed(0)} dBFS
               </span>
-              <span className="rec__clock data-sm mono-nums">{clock(heard)}</span>
+              <span className="instr__meta mono-nums">{clock(heard)}</span>
             </div>
 
-            {offline ? (
-              <p className="note rec__hint">
-                This is the hosted build, which does not transcribe. Whisper runs on
-                the CPU of whoever hosts it, so an open microphone endpoint is a
-                stranger&rsquo;s button for spending someone else&rsquo;s money. Clone the
-                repository and run <code className="data-md">python scripts/run_platform.py</code>{" "}
-                for the whole tool, microphone included.
-              </p>
-            ) : micError ? (
-              <p className="note rec__err">{micError}</p>
-            ) : (
-              <p className="note rec__hint">
-                Three-second chunks, 16 kHz mono. Whisper runs below realtime on CPU, so
-                words arrive a beat behind the speaker.
+            {micError ? (
+              <p className="instr__err">{micError}</p>
+            ) : offline ? null : (
+              <p className="instr__hint">
+                Three-second chunks, 16 kHz mono. Whisper runs below realtime on CPU, so words
+                arrive a beat behind the speaker.
               </p>
             )}
 
-            <div className="rec__grid">
+            <div className="figs figs--sm">
               <Readout
                 label="Level"
                 value={acoustics ? `${acoustics.level_dbfs.toFixed(0)}` : "–"}
@@ -257,16 +268,16 @@ export default function LiveView() {
               />
             </div>
 
-            <p className="rec__caveat">
-              <b>These are measurements, not a score.</b> The stress number this platform
-              reports is a within-call difference — a speaker&rsquo;s Q&amp;A against their
-              own prepared remarks, z-scored across the panel. A microphone has heard one
-              stretch of speech and no baseline, so there is nothing here to difference.
-              Showing a live &ldquo;stress&rdquo; figure would be inventing one.
+            <p className="instr__caveat">
+              <b>These are measurements, not a score.</b> The stress number this platform reports
+              is a within-call difference — a speaker&rsquo;s Q&amp;A against their own prepared
+              remarks, z-scored across the panel. A microphone has heard one stretch of speech and
+              no baseline, so there is nothing here to difference. Showing a live
+              &ldquo;stress&rdquo; figure would be inventing one.
             </p>
 
             {lines.length > 0 ? (
-              <div className="card feed rec__feed" aria-live="polite">
+              <div className="feed rec__feed" aria-live="polite">
                 {lines.map((l, i) => (
                   <div className="feed__line" key={`${l.at}-${i}`}>
                     <span className="feed__t data-sm">{clock(l.at)}</span>
@@ -275,78 +286,89 @@ export default function LiveView() {
                 ))}
               </div>
             ) : null}
-          </div>
+          </Reveal>
 
           {/* ---- file ---- */}
-          <h2 className="display-md" style={{ marginTop: "var(--space-10)" }}>
-            Or run a whole recording
-          </h2>
-          <div
-            className="dropzone"
-            data-over={over}
-            style={{ marginTop: "var(--space-5)" }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setOver(false);
-              const file = e.dataTransfer.files?.[0];
-              if (file) void run(file);
-            }}
-          >
-            <Voiceprint live={status.kind === "running"} />
-            <p className="note" style={{ margin: "var(--space-5) auto 0", maxWidth: "40ch" }}>
-              Drop a call recording here, or choose a file. WAV, MP3, M4A, FLAC, OGG,
-              WebM or MP4, up to 200&nbsp;MB.
-            </p>
-            <input
-              ref={input}
-              type="file"
-              accept=".wav,.mp3,.m4a,.flac,.ogg,.opus,.webm,.mp4,.aac"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void run(file);
-              }}
-            />
-            <div
-              className="hero__actions"
-              style={{ justifyContent: "center", marginTop: "var(--space-6)" }}
-            >
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => input.current?.click()}
-                disabled={offline || status.kind === "running"}
-              >
-                {status.kind === "running" ? "Transcribing…" : "Choose a recording"}
-              </button>
+          <div className="split">
+            <div className="split__head">
+              <p className="chapter__n">
+                <span className="mono-nums">02</span>
+                <span>A whole recording</span>
+              </p>
+              <Title className="chapter__title" text="Or run a whole call" />
+              <Reveal delay={0.15} y={12}>
+                <p className="chapter__lede">
+                  Whole call in, whole transcript out, cached by content hash so the same bytes a
+                  second time return at once.
+                </p>
+              </Reveal>
             </div>
+
+            <Reveal delay={0.1}>
+              <div
+                className={offline ? "drop drop--offline" : "drop"}
+                data-over={over}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!offline) setOver(true);
+                }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setOver(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file && !offline) void run(file);
+                }}
+              >
+                <Voiceprint live={status.kind === "running"} />
+                <p className="drop__text">
+                  {offline
+                    ? "Recordings are transcribed only when you run Tremor yourself."
+                    : "Drop a call recording here, or choose a file."}
+                </p>
+                <p className="drop__formats mono-nums">WAV · MP3 · M4A · FLAC · OGG · WebM · MP4 · up to 200 MB</p>
+                <input
+                  ref={input}
+                  type="file"
+                  accept=".wav,.mp3,.m4a,.flac,.ogg,.opus,.webm,.mp4,.aac"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void run(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="cta cta--solid"
+                  onClick={() => input.current?.click()}
+                  disabled={offline || status.kind === "running"}
+                >
+                  {status.kind === "running" ? "Transcribing…" : "Choose a recording"}
+                </button>
+              </div>
+            </Reveal>
           </div>
 
           {status.kind === "running" ? (
-            <div className="card" style={{ marginTop: "var(--space-6)" }}>
-              <span className="label">Running</span>
-              <p className="note" style={{ marginTop: "var(--space-3)" }}>
-                {status.file} — {elapsed}s elapsed. Whisper runs below realtime on CPU,
-                so a full call takes minutes. The same file a second time is a cache hit
-                and returns at once.
+            <div className="notice" role="status">
+              <span className="eyebrow eyebrow--quiet">
+                <i aria-hidden="true" />
+                Running
+              </span>
+              <p>
+                {status.file}: {elapsed}s elapsed. Whisper runs below realtime on CPU, so a full call
+                takes minutes. The same file a second time is a cache hit and returns at once.
               </p>
             </div>
           ) : null}
 
           {status.kind === "error" ? (
-            <div
-              className="card"
-              style={{ marginTop: "var(--space-6)", borderColor: "var(--signal-miss)" }}
-            >
-              <span className="label" style={{ color: "var(--signal-miss)" }}>
+            <div className="notice notice--err" role="alert">
+              <span className="eyebrow eyebrow--quiet">
+                <i aria-hidden="true" />
                 Could not transcribe
               </span>
-              <p className="note" style={{ marginTop: "var(--space-3)" }}>{status.detail}</p>
+              <p>{status.detail}</p>
             </div>
           ) : null}
 
@@ -373,43 +395,76 @@ function clock(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** One fixed silhouette for the bars, so the instrument has a shape at rest. */
+const PROFILE = (() => {
+  const rand = mulberry32(2026);
+  return Array.from({ length: 72 }, (_, i) => {
+    const x = i / 71;
+    const hump = Math.sin(Math.PI * x) ** 0.8;
+    return Number((0.18 + 0.82 * hump * (0.45 + rand() * 0.55)).toFixed(3));
+  });
+})();
+
+/**
+ * The instrument: the product's voiceprint mark, scaled up into the meter.
+ *
+ * At rest the bars breathe slowly, so the screen reads as ready rather than
+ * dead. Listening, every bar scales with the input level through one custom
+ * property on the container, which is the only thing that changes per
+ * update: the browser rescales the bars on the compositor and no bar
+ * re-renders. On the hosted build the bars lie flat and dim, because
+ * nothing is listening and the instrument should not pretend otherwise.
+ */
+function Oscillo({ level, state }: { level: number; state: "idle" | "on" | "offline" }) {
+  return (
+    <div
+      className={`osc osc--${state}`}
+      style={{ ["--lvl" as string]: state === "on" ? Math.max(0.06, level).toFixed(3) : "1" }}
+      aria-hidden="true"
+    >
+      {PROFILE.map((p, i) => (
+        <i key={i} style={{ ["--p" as string]: p, ["--d" as string]: `${(i % 12) * 0.11}s` }} />
+      ))}
+    </div>
+  );
+}
+
 function Readout({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
-    <div className="rec__cell">
-      <span className="label">{label}</span>
-      <span className="data-lg mono-nums">{value}</span>
-      <span className="caption">{unit}</span>
+    <div className="fig">
+      <span className="fig__rule fig__rule--static" aria-hidden="true" />
+      <span className="fig__label">{label}</span>
+      <span className="fig__value mono-nums">{value}</span>
+      <span className="fig__foot">{unit}</span>
     </div>
   );
 }
 
 function Result({ transcript }: { transcript: Transcript }) {
   return (
-    <div style={{ marginTop: "var(--space-8)" }}>
-      <div className="strip">
-        <Stat
+    <div className="result">
+      <div className="figs figs--sm">
+        <Readout
           label="Model"
           value={transcript.model.split("/")[1] ?? transcript.model}
-          foot={transcript.model}
+          unit={transcript.model}
         />
-        <Stat label="Audio" value={`${Math.round(transcript.duration_s)}s`} foot="decoded at 16 kHz mono" />
-        <Stat label="Words" value={String(transcript.n_words)} foot="all with timings" />
-        <Stat
+        <Readout label="Audio" value={`${Math.round(transcript.duration_s)}s`} unit="decoded at 16 kHz mono" />
+        <Readout label="Words" value={String(transcript.n_words)} unit="all with timings" />
+        <Readout
           label="Language"
           value={(transcript.language ?? "–").toUpperCase()}
-          foot="detected by the model"
+          unit="detected by the model"
         />
       </div>
 
-      <h2 className="display-md" style={{ marginTop: "var(--space-10)" }}>
-        Transcript
-      </h2>
-      <p className="caption" style={{ marginTop: "var(--space-2)" }}>
-        sha256 {transcript.audio_sha256.slice(0, 16)}… — the cache key, so this call is
-        never transcribed twice
+      <Title className="chapter__title result__title" text="Transcript" />
+      <p className="result__hash mono-nums">
+        sha256 {transcript.audio_sha256.slice(0, 16)}… — the cache key, so this call is never
+        transcribed twice
       </p>
 
-      <div className="card feed" style={{ marginTop: "var(--space-5)" }}>
+      <div className="feed">
         {transcript.utterances.map((u, i) => (
           <div
             className="feed__line"
@@ -421,16 +476,6 @@ function Result({ transcript }: { transcript: Transcript }) {
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, foot }: { label: string; value: string; foot: string }) {
-  return (
-    <div className="stat">
-      <span className="label stat__label">{label}</span>
-      <span className="data-lg stat__value mono-nums">{value}</span>
-      <span className="caption stat__foot">{foot}</span>
     </div>
   );
 }

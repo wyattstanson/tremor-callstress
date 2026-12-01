@@ -3,12 +3,19 @@
 import { useMemo, useState } from "react";
 import type { Panel, CallRow } from "@/lib/api";
 import { moveClass, pct, signedBar } from "@/lib/api";
+import { callLabel } from "@/lib/panel";
+import PageHead from "@/components/PageHead";
+import StressStrip from "@/components/StressStrip";
+import Reveal from "@/components/motion/Reveal";
 
 type SortKey = "composite" | "ticker" | "call_date";
 
 export default function CallsView({ panel }: { panel: Panel }) {
   const [sort, setSort] = useState<SortKey>("composite");
   const [query, setQuery] = useState("");
+  // One call lit at a time, shared by the strip and the table, so pointing
+  // at either shows where that call sits in the other.
+  const [active, setActive] = useState<string | null>(null);
 
   const peak = useMemo(
     () => Math.max(...panel.rows.map((r) => Math.abs(r.composite)), 1e-9),
@@ -25,7 +32,9 @@ export default function CallsView({ panel }: { panel: Panel }) {
     const filtered = q
       ? panel.rows.filter(
           (r) =>
-            r.call_id.toLowerCase().includes(q) || r.ticker.toLowerCase().includes(q),
+            r.call_id.toLowerCase().includes(q) ||
+            r.ticker.toLowerCase().includes(q) ||
+            callLabel(r.call_id).period.toLowerCase().includes(q),
         )
       : panel.rows;
     const sorted = [...filtered];
@@ -35,52 +44,54 @@ export default function CallsView({ panel }: { panel: Panel }) {
     return sorted;
   }, [panel.rows, query, sort]);
 
+  const pick = (callId: string) => {
+    setQuery("");
+    setActive(callId);
+    // After the filter clears, the row exists; scroll to it on the next frame.
+    requestAnimationFrame(() =>
+      document.getElementById(`call-${callId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  };
+
   return (
     <div className="view">
-      <section className="band band--base">
-        <div className="inner">
-          <span className="label">Calls</span>
-          <h1 className="display-lg" style={{ marginTop: "var(--space-3)" }}>
-            {panel.n_calls} scored calls, most stressed first
-          </h1>
-          <p className="note" style={{ marginTop: "var(--space-4)" }}>
-            The band is each call&apos;s percentile <em>within this panel</em>, not an
-            absolute stress level. Because bands are assigned by percentile, any panel
-            splits into five equal colour groups — read the bar lengths, not the spread
-            of colour.
+      <PageHead
+        seed={11}
+        frame={{ origin: "0% 22%", zoom: 1.85 }}
+        eyebrow={`Calls · ${panel.n_calls} scored`}
+        title={`${panel.n_calls} scored calls, most stressed first`}
+        lede={
+          <p>
+            The band is each call&apos;s percentile <em>within this panel</em>, not an absolute
+            stress level. Bands are assigned by percentile, so any panel splits into five equal
+            colour groups: read the distances, not the spread of colour.
           </p>
+        }
+      />
 
-          <div
-            style={{
-              display: "flex",
-              gap: "var(--space-3)",
-              marginTop: "var(--space-8)",
-              flexWrap: "wrap",
-            }}
-          >
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter by ticker or call"
-              aria-label="Filter calls"
-              style={{
-                background: "var(--surface-raised)",
-                border: "1px solid var(--border-strong)",
-                borderRadius: "var(--radius-sm)",
-                color: "var(--ink-hi)",
-                padding: "10px var(--space-4)",
-                font: "inherit",
-                minWidth: "16rem",
-              }}
-            />
-            {/* A segmented control, not three buttons.
+      <section className="workband">
+        <div className="inner">
+          <Reveal>
+            <StressStrip rows={panel.rows} active={active} onActive={setActive} onPick={pick} />
+          </Reveal>
 
-                These were btn--primary / btn--ghost, so the chosen sort wore
-                the acid green CTA. That colour is for actions; sort order is
-                a state, and dressing a state as a call to action made the
-                row read as three things competing to be pressed. One
-                bordered group with the selected segment inverted says
-                "one of these is on" without spending a semantic colour. */}
+          <Reveal delay={0.1} className="toolbar">
+            <label className="search">
+              <span className="sr-only">Filter calls</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <path d="m11 11 3.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+              </svg>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ticker, quarter or call"
+                type="search"
+              />
+            </label>
+            {/* A segmented control, not three buttons: sort order is a state,
+                not an action, so the selected segment inverts rather than
+                wearing a call-to-action colour. */}
             <div className="seg" role="group" aria-label="Sort order">
               {(["composite", "ticker", "call_date"] as SortKey[]).map((k) => (
                 <button
@@ -94,32 +105,50 @@ export default function CallsView({ panel }: { panel: Panel }) {
                 </button>
               ))}
             </div>
-          </div>
+            <span className="toolbar__count mono-nums" aria-live="polite">
+              {rows.length === panel.rows.length ? `${rows.length} calls` : `${rows.length} of ${panel.rows.length}`}
+            </span>
+          </Reveal>
 
-          <div className="tablewrap" style={{ marginTop: "var(--space-6)" }}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Call</th>
-                  <th>Ticker</th>
-                  <th>Stress</th>
-                  <th>Band</th>
-                  {returnCols.map((c) => (
-                    <th key={c}>{c.replace("car_", "CAR ")}</th>
+          <Reveal delay={0.15}>
+            <div className="tablewrap tablewrap--bare">
+              <table className="calls">
+                <caption className="sr-only">Every scored call with its stress score, band and abnormal returns</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Call</th>
+                    <th scope="col">Stress</th>
+                    <th scope="col">Band</th>
+                    {returnCols.map((c) => (
+                      <th scope="col" key={c}>
+                        {c.replace("car_", "CAR ").replace("_", "–")}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <Row
+                      key={r.call_id}
+                      row={r}
+                      i={i}
+                      peak={peak}
+                      returnCols={returnCols}
+                      on={active === r.call_id}
+                      onActive={setActive}
+                    />
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <Row key={r.call_id} row={r} peak={peak} returnCols={returnCols} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          </Reveal>
 
           {rows.length === 0 ? (
-            <p className="note" style={{ marginTop: "var(--space-6)" }}>
-              No call matches “{query}”.
+            <p className="empty">
+              No call matches “{query}”.{" "}
+              <button type="button" className="textbtn" onClick={() => setQuery("")}>
+                Clear the filter
+              </button>
             </p>
           ) : null}
         </div>
@@ -130,20 +159,37 @@ export default function CallsView({ panel }: { panel: Panel }) {
 
 function Row({
   row,
+  i,
   peak,
   returnCols,
+  on,
+  onActive,
 }: {
   row: CallRow;
+  i: number;
   peak: number;
   returnCols: string[];
+  on: boolean;
+  onActive: (id: string | null) => void;
 }) {
   const bar = signedBar(row.composite, peak);
+  const { ticker, period } = callLabel(row.call_id);
   return (
-    <tr>
-      <td className="text">{row.call_id}</td>
-      <td>{row.ticker}</td>
+    <tr
+      id={`call-${row.call_id}`}
+      className={on ? "is-on" : undefined}
+      style={{ ["--i" as string]: Math.min(i, 24) }}
+      onMouseEnter={() => onActive(row.call_id)}
+      onMouseLeave={() => onActive(null)}
+    >
+      <td className="text">
+        <span className="callname">
+          <b>{ticker}</b>
+          <span>{period || row.call_id}</span>
+        </span>
+      </td>
       <td>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <span className="stressbar">
           <span className="mono-nums">
             {row.composite >= 0 ? "+" : ""}
             {row.composite.toFixed(3)}
@@ -157,11 +203,11 @@ function Row({
               }}
             />
           </span>
-        </div>
+        </span>
       </td>
       <td>
-        <span className="pill" style={{ ["--pill-dot" as string]: `var(--stress-${row.band_key})` }}>
-          <span className="pill__dot" />
+        <span className="chip" style={{ ["--chip" as string]: `var(--stress-${row.band_key})` }}>
+          <i aria-hidden="true" />
           {row.band_label}
         </span>
       </td>

@@ -29,6 +29,82 @@ export function sharedReason(rows: ExcludedRow[]): string | null {
   return seen.size === 1 ? [...seen][0]! : null;
 }
 
+/* ---- call labels ------------------------------------------------------- */
+
+export interface CallLabel {
+  ticker: string;
+  /** "Q2 2026". Empty when the id does not follow the convention. */
+  period: string;
+}
+
+/**
+ * "unh_q2-2026" as a person would write it: UNH, Q2 2026.
+ *
+ * Call ids are the study's file stems, which are right for a join key and
+ * wrong as the first column a reader scans. An id that does not follow the
+ * convention is shown as it is, upper-cased, rather than guessed at.
+ */
+export function callLabel(callId: string): CallLabel {
+  const m = /^([a-z0-9.]+)_q([1-4])-(\d{4})$/i.exec(callId.trim());
+  if (!m) return { ticker: callId.trim().toUpperCase(), period: "" };
+  return { ticker: m[1]!.toUpperCase(), period: `Q${m[2]} ${m[3]}` };
+}
+
+/* ---- excluded calls, by company --------------------------------------- */
+
+export interface ExcludedGroup {
+  ticker: string;
+  /** Usually one person. Two only when the company changed CEO. */
+  ceos: string[];
+  periods: string[];
+}
+
+/** The name with its accents removed, for comparing spellings. */
+function fold(name: string): string {
+  return name.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+}
+
+function hasMarks(name: string): boolean {
+  return /\p{M}/u.test(name.normalize("NFD"));
+}
+
+/**
+ * Excluded calls gathered by company, in the order the study listed them.
+ *
+ * Seven rows that were three companies said the same thing seven times. One
+ * line per company says it three times, with the quarters together, which
+ * is also what the exclusion rule is about: a company, not a call.
+ *
+ * Names are compared without accents, because the source transcripts spell
+ * the same chief executive both ways ("Ramon" in one quarter, "Ramón" in
+ * another). Listing both would read as two people. The accented spelling is
+ * kept when there is one, since that is the person's name.
+ */
+export function groupExcluded(rows: ExcludedRow[]): ExcludedGroup[] {
+  const groups = new Map<string, { ceos: Map<string, string>; periods: string[] }>();
+  for (const r of rows) {
+    const key = r.ticker.toUpperCase();
+    let g = groups.get(key);
+    if (!g) {
+      g = { ceos: new Map(), periods: [] };
+      groups.set(key, g);
+    }
+    const name = (r.ceo || "").trim();
+    if (name) {
+      const k = fold(name);
+      const held = g.ceos.get(k);
+      if (held === undefined || (!hasMarks(held) && hasMarks(name))) g.ceos.set(k, name);
+    }
+    const period = callLabel(r.call_id).period || r.call_id;
+    if (!g.periods.includes(period)) g.periods.push(period);
+  }
+  return [...groups].map(([ticker, g]) => ({
+    ticker,
+    ceos: [...g.ceos.values()],
+    periods: g.periods,
+  }));
+}
+
 /* ---- the headline ------------------------------------------------------ */
 
 export type VerdictKind = "underpowered" | "null" | "confounded" | "possible" | "unknown";
@@ -102,4 +178,32 @@ export function headlineFor(verdict: string, nCalls: number): Headline {
     default:
       return { kind, title: verdict.trim(), lede: "" };
   }
+}
+
+/* ---- event windows ----------------------------------------------------- */
+
+const SMALL = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const say = (n: number) => SMALL[n] ?? String(n);
+
+/**
+ * "[0,1]" as a sentence: "the reaction day and the day after".
+ *
+ * Windows are in trading days from the first session that could price the
+ * call, which is the study's convention and the bracket notation's. The
+ * bracket stays in the chart for anyone checking it against the CSV; this
+ * is the line beside it for everyone else. An unfamiliar shape comes back
+ * as the bracket rather than a wrong sentence.
+ */
+export function windowPhrase(window: string): string {
+  const m = /^\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]$/.exec(window.trim());
+  if (!m) return window;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a > b) return window;
+  if (a === 0 && b === 0) return "the reaction day";
+  if (a === 0 && b === 1) return "the reaction day and the day after";
+  if (a === 0 && b > 1) return `the reaction day and ${say(b)} days after`;
+  if (b === -1 && a === -1) return "the day before the call";
+  if (b === -1 && a < -1) return `the ${say(-a)} days before the call`;
+  return window;
 }

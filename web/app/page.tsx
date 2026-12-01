@@ -76,7 +76,12 @@ export default function Home() {
     setScrolled((prev) => (prev === past ? prev : past));
   });
   const reduce = useReducedMotion();
-  const overHero = view === "verdict" && panel !== null && !scrolled;
+  // Every view but the terminal opens on a photographic plate, and the
+  // masthead stays clear over it. The panel-backed ones only once the panel
+  // has arrived: before that the screen is a skeleton, not a plate.
+  const hasPlate =
+    view === "live" || view === "health" || (panel !== null && (view === "verdict" || view === "calls"));
+  const overHero = hasPlate && !scrolled && !error;
 
   const select = (id: string) => {
     setView(id);

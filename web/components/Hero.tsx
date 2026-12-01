@@ -1,8 +1,9 @@
 "use client";
 
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { Fragment, useRef } from "react";
+import { useRef } from "react";
 import { EASE } from "@/components/motion/Reveal";
+import Title from "@/components/motion/Title";
 
 interface Props {
   eyebrow: string;
@@ -91,36 +92,14 @@ export default function Hero({ eyebrow, title, lede, tone, onNavigate }: Props) 
           {eyebrow}
         </motion.p>
 
-        {/* The space between words sits outside each mask, as a plain text
-            node in the heading. Inside the mask it was the last thing in an
-            inline-block, where trailing whitespace collapses away, and the
-            headline rendered as "TheCEO'svoicedid". The aria-label carries
-            the sentence whole, so a screen reader hears one heading rather
-            than eight separate words. */}
-        <h1 id="xhero-title" className="xhero__title" aria-label={title}>
-          {words.map((word, i) => (
-            <Fragment key={`${word}-${i}`}>
-              <span className="xhero__mask" aria-hidden="true">
-                <motion.span
-                  className="xhero__word"
-                  initial={reduce ? false : { y: "110%" }}
-                  animate={{ y: "0%" }}
-                  transition={{ duration: 1.1, delay: 0.45 + i * 0.07, ease: EASE }}
-                >
-                  {word}
-                </motion.span>
-              </span>
-              {i < words.length - 1 ? " " : null}
-            </Fragment>
-          ))}
-        </h1>
+        <Title as="h1" id="xhero-title" className="xhero__title" text={title} delay={0.45} trigger="mount" />
 
         {lede ? (
           <motion.p
             className="xhero__lede"
             initial={reduce ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 0.55 + words.length * 0.07, ease: EASE }}
+            transition={{ duration: 1, delay: 0.55 + words.length * 0.06, ease: EASE }}
           >
             {lede}
           </motion.p>
@@ -130,10 +109,10 @@ export default function Hero({ eyebrow, title, lede, tone, onNavigate }: Props) 
           className="xhero__actions"
           initial={reduce ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, delay: 0.7 + words.length * 0.07, ease: EASE }}
+          transition={{ duration: 1, delay: 0.7 + words.length * 0.06, ease: EASE }}
         >
           <a
-            className="pill pill--solid"
+            className="cta cta--solid"
             href="#calls"
             onClick={(e) => {
               e.preventDefault();
@@ -143,7 +122,7 @@ export default function Hero({ eyebrow, title, lede, tone, onNavigate }: Props) 
             See the calls
           </a>
           <a
-            className="pill pill--glass"
+            className="cta cta--glass"
             href="#market"
             onClick={(e) => {
               e.preventDefault();
