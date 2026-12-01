@@ -210,7 +210,9 @@ class TestTheHostedRoutesAnswer:
 # This allowlist is the inverse. It walks the `public` extra's requirements
 # through installed package metadata to their full dependency closure, then
 # blocks every third-party import outside it. What is left importable is
-# what the Dockerfile's `pip install ".[public]"` would have put there.
+# what the Dockerfile puts there: it installs exactly that list, via
+# scripts/public_requirements.py, and runs the project from source.
+# test_deploy_image.py checks that the Dockerfile really does.
 # --------------------------------------------------------------------------- #
 ALLOWLIST = r'''
 import importlib.abc, importlib.metadata as md, re, sys, tomllib

@@ -54,10 +54,21 @@ results ship as CSVs. The `public` extra in `pyproject.toml` is the runtime
 set. This is roughly 400 MB instead of roughly 3 GB, which is the
 difference between a cheap host and an expensive one.
 
+The image installs that list and nothing else:
+`scripts/public_requirements.py` prints it, pip installs it with `-r`, and
+the project runs from source on `PYTHONPATH`. It does **not** run
+`pip install ".[public]"`. An extra adds to a project's base dependencies,
+never replaces them, so that command installs torch and the rest as well.
+The first live deploy did exactly that, and `/api/health` took 22 seconds
+importing models it could never use. `tests/test_deploy_image.py` fails if
+the Dockerfile goes back to it.
+
 The Stack view still probes honestly and will report those four as absent.
 That is the truth about this container, not a fault in it.
 
 ## Deploy to Render (no card)
+
+Live at <https://tremor-callstress.onrender.com>, from `main`.
 
 Render's free web service needs no payment method, which is why it is the
 primary target. `render.yaml` at the repo root is a Blueprint: Render reads
@@ -132,7 +143,11 @@ curl -s https://YOUR-HOST/api/mode
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://YOUR-HOST/api/transcribe   # 403
 curl -s -o /dev/null -w '%{http_code}\n' https://YOUR-HOST/api/panel                # 200
 curl -s -o /dev/null -w '%{http_code}\n' https://YOUR-HOST/nope                     # 404
+curl -s https://YOUR-HOST/api/health    # asr, acoustic, text: ok=false, in well under a second
 ```
+
+If `/api/health` reports the models present, or takes seconds, the image
+installed the full stack and is carrying gigabytes it never uses.
 
 The last one should return the product's own 404 page, not a server default:
 FastAPI serves the export's `404.html` for unknown paths.

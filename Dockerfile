@@ -47,16 +47,26 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Source before install, not after. The usual trick is to copy only the
-# metadata first so the dependency layer caches, but setuptools is
-# configured here to discover `callstress*`, so installing against a stub
-# package would write metadata that does not match what ends up on disk.
-# This image is built rarely; a correct layer beats a cached one.
+# Exactly the `public` list, and the project runs from source. NOT
+# `pip install ".[public]"`: an extra adds to a project's base dependencies,
+# it never replaces them, so that command installed torch, transformers,
+# faster-whisper and librosa as well. The first live deploy did exactly
+# that — /api/health reported every model present and took 22 seconds to
+# import them, on a 512 MB instance. The script reads the list out of
+# pyproject.toml, so there is still one place to change it.
+#
+# Dependencies before source, so editing the code does not reinstall them.
+COPY pyproject.toml ./
+COPY scripts/public_requirements.py scripts/
+RUN python scripts/public_requirements.py > /tmp/requirements-public.txt \
+    && pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r /tmp/requirements-public.txt \
+    && rm /tmp/requirements-public.txt
 COPY callstress/ callstress/
 COPY platform_api/ platform_api/
-COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir ".[public]"
+# Not installed, so it has to be findable. uvicorn puts its working directory
+# on sys.path already; this covers anything else run in the container.
+ENV PYTHONPATH=/app
 # The completed study. This is the data the hosted build serves; nothing in
 # the container recomputes it.
 COPY out_real/ out_real/

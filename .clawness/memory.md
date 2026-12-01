@@ -28,5 +28,6 @@
 - Patching builtins.__import__ does not block importlib.import_module; use a sys.meta_path finder, or a subprocess.
 - Playwright MCP window runs rAF at ~2 fps, so motion looks frozen there; measure it in the visible preview pane.
 - AnimatePresence initial={false} skips the entrance of every nested motion component, not just its own child.
-- AF_UNIX sockets under %LOCALAPPDATA% break (Error 1920) since Nov 2026 updates, restart or not; Docker Desktop can't start. Use fly deploy.
+- AF_UNIX sockets under %LOCALAPPDATA% break (Error 1920) since Nov 2026 updates, restart or not; Docker Desktop can't start. Build on Render.
 - A blocklist import test misses deps the dev venv has; test_lean_runtime allowlists the public extra closure instead.
+- pip install ".[public]" also installs base deps (extras add, never replace); Dockerfile uses public_requirements.py.
