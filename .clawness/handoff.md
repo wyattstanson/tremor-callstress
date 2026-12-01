@@ -21,6 +21,10 @@ it is an OS problem, not stale files: stop and tell the user, and offer
 
 Already fixed without Docker: the public extra lacked python-multipart, so the image
 would have crashed at boot; tests/test_lean_runtime.py now allowlists the exact
-dependency closure. Uncommitted: nothing. Open questions: none.
+dependency closure. Stage 1 (clean `npm ci` + `TREMOR_EXPORT=1 npm run build`) was
+rehearsed outside Docker on 2026-12-01 and passes; the unverified part is stage 2's
+`pip install ".[public]"` on python:3.13.18-slim. Note `run\` holds a broken
+`dockerInference` from 2026-11-29; move run\ aside if Docker trips on it.
+Uncommitted: nothing. Open questions: none.
 
 **Autostart:** yes
