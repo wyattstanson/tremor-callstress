@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  isFn,
   parseCommand,
   sortSecurities,
   wrapIndex,
@@ -85,4 +86,45 @@ test("the selection index wraps in both directions", () => {
   assert.equal(wrapIndex(3, 3), 0);
   assert.equal(wrapIndex(-1, 3), 2);
   assert.equal(wrapIndex(0, 0), 0, "an empty list must not divide by zero");
+});
+
+/* ---- function mnemonics ------------------------------------------------ */
+
+test("a mnemonic alone calls up its window", () => {
+  assert.deepEqual(parseCommand("DES", ROWS), { kind: "fn", fn: "DES" });
+  assert.deepEqual(parseCommand("gip <GO>", ROWS), { kind: "fn", fn: "GIP" });
+});
+
+test("a ticker then a mnemonic loads the security and calls up the window", () => {
+  assert.deepEqual(parseCommand("AAPL GP", ROWS), {
+    kind: "load",
+    callId: "aapl_q4-2026",
+    fn: "GP",
+  });
+});
+
+test("the full terminal form is accepted: ticker, yellow keys, quarter, function, GO", () => {
+  assert.deepEqual(parseCommand("AAPL US Equity Q3 DES <GO>", ROWS), {
+    kind: "load",
+    callId: "aapl_q3-2026",
+    fn: "DES",
+  });
+  assert.deepEqual(parseCommand("mcd us equity", ROWS), { kind: "load", callId: "mcd_q1-2026" });
+});
+
+test("a ticker always wins over a mnemonic of the same spelling", () => {
+  const rows: SecurityRow[] = [...ROWS, { call_id: "car_q1-2026", ticker: "CAR", call_date: "2026-05-01" }];
+  assert.deepEqual(parseCommand("CAR", rows), { kind: "load", callId: "car_q1-2026" });
+  assert.deepEqual(parseCommand("CAR", ROWS), { kind: "fn", fn: "CAR" });
+});
+
+test("a mnemonic followed by more words is not a function call", () => {
+  assert.equal(parseCommand("DES AAPL", ROWS).kind, "error");
+});
+
+test("isFn knows only the listed mnemonics, not object keys", () => {
+  assert.equal(isFn("GP"), true);
+  assert.equal(isFn("gp"), false, "callers upper-case first");
+  assert.equal(isFn("constructor"), false);
+  assert.equal(isFn("toString"), false);
 });

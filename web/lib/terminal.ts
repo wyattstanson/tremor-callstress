@@ -11,8 +11,39 @@ export interface SecurityRow {
   call_date: string;
 }
 
+/**
+ * Function mnemonics, each naming one window of the workspace. Typed alone
+ * they bring that window up; typed after a ticker ("UNH GP") they load the
+ * security and then bring it up, which is the order a terminal user types.
+ */
+export const FUNCTIONS = {
+  GP: "Price chart, daily bars either side of the call",
+  GIP: "Intraday price chart, five-minute bars",
+  DES: "Description of the loaded call",
+  QM: "Quote monitor, last close per issuer",
+  WCLK: "World clocks",
+  RANK: "Rank tests, Spearman rho per window",
+  CAR: "Abnormal-return monitor, sorted by stress",
+  SCAT: "Stress against abnormal return",
+  BAND: "The panel by stress band",
+  ISS: "Issuers, daily close since spring",
+  EVT: "Calls scored, newest first",
+  MSG: "Messages, newest first",
+} as const;
+
+export type Fn = keyof typeof FUNCTIONS;
+
+export function isFn(token: string): token is Fn {
+  return Object.prototype.hasOwnProperty.call(FUNCTIONS, token);
+}
+
+/** Yellow-key words a terminal user types out of habit. Every security in
+ *  this panel is a US equity, so they carry nothing and are dropped. */
+const NOISE = new Set(["US", "EQUITY", "EQ"]);
+
 export type Command =
-  | { kind: "load"; callId: string }
+  | { kind: "load"; callId: string; fn?: Fn }
+  | { kind: "fn"; fn: Fn }
   | { kind: "help" }
   | { kind: "move"; delta: number }
   | { kind: "noop" }
@@ -53,12 +84,19 @@ export function parseCommand(raw: string, rows: SecurityRow[]): Command {
   const exact = rows.find((r) => r.call_id.toLowerCase() === line.toLowerCase());
   if (exact) return { kind: "load", callId: exact.call_id };
 
-  const [head, ...rest] = line.split(/\s+/);
+  const [head, ...tail] = line.split(/\s+/);
   const ticker = (head ?? "").toUpperCase();
   const matches = rows.filter((r) => r.ticker.toUpperCase() === ticker);
   if (matches.length === 0) {
+    // A ticker always wins over a mnemonic, so a mnemonic is only tried once
+    // the word has failed as a security.
+    if (tail.length === 0 && isFn(ticker)) return { kind: "fn", fn: ticker };
     return { kind: "error", message: `${ticker}: no scored call for that security` };
   }
+
+  const rest = tail.filter((t) => !NOISE.has(t.toUpperCase()));
+  const fn = rest.map((t) => t.toUpperCase()).find(isFn);
+  const then = fn ? { fn } : {};
 
   const wanted = rest.map(quarterKey).find((k): k is string => k !== null);
   if (wanted) {
@@ -69,12 +107,12 @@ export function parseCommand(raw: string, rows: SecurityRow[]): Command {
         message: `${ticker} ${wanted.toUpperCase()}: not in this panel`,
       };
     }
-    return { kind: "load", callId: hit.call_id };
+    return { kind: "load", callId: hit.call_id, ...then };
   }
 
   // No quarter given: the most recent call for that security.
   const latest = [...matches].sort((a, b) => b.call_date.localeCompare(a.call_date))[0];
-  return { kind: "load", callId: latest!.call_id };
+  return { kind: "load", callId: latest!.call_id, ...then };
 }
 
 /** Securities list order: ticker, then most recent call first. */
