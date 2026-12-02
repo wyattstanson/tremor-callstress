@@ -84,11 +84,12 @@ class BrowserAsr {
     this.emit({ type: "progress", loaded: 0, total: 0 });
   }
 
-  /** One chunk of 16 kHz mono audio, `at` seconds into the recording. */
-  push(samples: Float32Array, at: number, seconds: number): void {
+  /** One chunk of 16 kHz mono audio, `at` seconds into the recording, with
+   *  its voiced share so the worker can tell filler from speech. */
+  push(samples: Float32Array, at: number, seconds: number, voiced: number): void {
     this.load();
     const audio = new Float32Array(samples); // a copy, so the buffer can be transferred
-    this.post({ type: "chunk", audio, at, seconds }, [audio.buffer]);
+    this.post({ type: "chunk", audio, at, seconds, voiced }, [audio.buffer]);
   }
 
   /** Resolves once every chunk sent so far has been transcribed. */

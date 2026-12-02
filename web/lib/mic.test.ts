@@ -8,6 +8,10 @@ import assert from "node:assert/strict";
 
 import {
   ChunkBuffer,
+  chooseInput,
+  inputLabel,
+  micConstraints,
+  micErrorMessage,
   TARGET_RATE,
   floatToPcm16,
   peakDbfs,
@@ -123,4 +127,50 @@ test("empty frames are ignored rather than counted", () => {
 
 test("a nonsensical chunk size is rejected at construction", () => {
   assert.throws(() => new ChunkBuffer(0), RangeError);
+});
+
+/* ---- the real device ----------------------------------------------------- */
+
+test("automatic gain is always off, so the level readout measures the voice", () => {
+  assert.equal(micConstraints({ processing: true }).autoGainControl, false);
+  assert.equal(micConstraints({ processing: false }).autoGainControl, false);
+});
+
+test("voice processing switches echo cancellation and noise suppression together", () => {
+  const on = micConstraints({ processing: true });
+  const off = micConstraints({ processing: false });
+  assert.deepEqual([on.echoCancellation, on.noiseSuppression], [true, true]);
+  assert.deepEqual([off.echoCancellation, off.noiseSuppression], [false, false]);
+  assert.equal(on.channelCount, 1);
+});
+
+test("a chosen input is required exactly; the default asks for none", () => {
+  assert.deepEqual(micConstraints({ processing: true, deviceId: "abc" }).deviceId, { exact: "abc" });
+  assert.equal("deviceId" in micConstraints({ processing: true }), false);
+});
+
+test("a saved input is used only while it is still connected", () => {
+  const devices = [
+    { deviceId: "default", label: "" },
+    { deviceId: "usb-1", label: "Desk mic" },
+  ];
+  assert.equal(chooseInput(devices, "usb-1"), "usb-1");
+  assert.equal(chooseInput(devices, "gone"), undefined, "unplugged: fall back to the default");
+  assert.equal(chooseInput(devices, null), undefined);
+});
+
+test("input labels drop Chrome's USB ids and survive being blanked", () => {
+  assert.equal(inputLabel({ deviceId: "x", label: "Yeti Stereo Microphone (046d:0aaf)" }, 0), "Yeti Stereo Microphone");
+  assert.equal(inputLabel({ deviceId: "default", label: "" }, 0), "System default");
+  assert.equal(inputLabel({ deviceId: "x", label: "" }, 2), "Microphone 3", "no permission yet: no label");
+  assert.equal(inputLabel({ deviceId: "default", label: "Default - Microphone Array" }, 0), "Default - Microphone Array");
+});
+
+test("every way the microphone can fail says what to do about it", () => {
+  assert.match(micErrorMessage("NotAllowedError", ""), /allow it in this site's settings/);
+  assert.match(micErrorMessage("NotFoundError", ""), /no microphone/);
+  assert.match(micErrorMessage("NotReadableError", ""), /another app/);
+  assert.match(micErrorMessage("OverconstrainedError", ""), /no longer connected/);
+  assert.equal(micErrorMessage("TypeError", "odd failure"), "odd failure");
+  assert.equal(micErrorMessage("TypeError", ""), "the microphone could not be opened");
 });

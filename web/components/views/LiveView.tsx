@@ -15,7 +15,14 @@ import {
 import { emptyStats, measure, merge, toAcoustics, type Stats } from "@/lib/asr/acoustics";
 import { browserAsr, decode16k, engineSupported, type EngineState } from "@/lib/asr/client";
 import { countWords, hex, shouldTranscribe } from "@/lib/asr/engine";
-import { MicRecorder } from "@/lib/mic";
+import {
+  MicRecorder,
+  chooseInput,
+  inputLabel,
+  micErrorMessage,
+  type InputDevice,
+  type MicInfo,
+} from "@/lib/mic";
 import { Voiceprint } from "@/components/Icons";
 import PageHead from "@/components/PageHead";
 import Reveal from "@/components/motion/Reveal";
@@ -42,6 +49,12 @@ interface Line {
  *  runs out of memory before Whisper runs out of patience. */
 const MAX_FILE_BYTES = 200 * 2 ** 20;
 const MAX_BROWSER_SECONDS = 60 * 60;
+
+/** The visitor's microphone choices, kept in this browser between visits. */
+const MIC_KEY = "tremor.mic.device";
+const PROCESSING_KEY = "tremor.mic.processing";
+
+type Permission = "granted" | "denied" | "prompt" | "unknown";
 
 /**
  * Live transcription, two ways in, on one of two engines.
@@ -103,6 +116,56 @@ export default function LiveView() {
   const clockAt = useRef(0);
   const session = useRef<Stats>(emptyStats());
   const listening = useRef(false);
+
+  // The real device: which input, whether the browser cleans it up, what
+  // the site is allowed, and what the recorder actually opened.
+  const [devices, setDevices] = useState<InputDevice[]>([]);
+  const [deviceId, setDeviceId] = useState<string | undefined>(undefined);
+  const [processing, setProcessing] = useState(true);
+  const [permission, setPermission] = useState<Permission>("unknown");
+  const [micInfo, setMicInfo] = useState<MicInfo | null>(null);
+  const refreshDevices = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    const md = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    let alive = true;
+    const saved = localStorage.getItem(MIC_KEY);
+    setProcessing(localStorage.getItem(PROCESSING_KEY) !== "0");
+    const refresh = async () => {
+      if (!md?.enumerateDevices) return;
+      const list = (await md.enumerateDevices())
+        .filter((d) => d.kind === "audioinput")
+        .map((d) => ({ deviceId: d.deviceId, label: d.label }));
+      if (!alive) return;
+      setDevices(list);
+      setDeviceId((prev) => chooseInput(list, prev ?? saved));
+    };
+    refreshDevices.current = refresh;
+    void refresh();
+    md?.addEventListener?.("devicechange", refresh);
+    let status: PermissionStatus | null = null;
+    navigator.permissions
+      ?.query({ name: "microphone" as PermissionName })
+      .then((s) => {
+        if (!alive) return;
+        status = s;
+        setPermission(s.state);
+        s.onchange = () => {
+          setPermission(s.state);
+          void refresh();
+        };
+      })
+      .catch(() => undefined); // Firefox before 131 cannot be asked
+    return () => {
+      alive = false;
+      md?.removeEventListener?.("devicechange", refresh);
+      if (status) status.onchange = null;
+    };
+  }, []);
+
+  // Inputs the visitor can pick. Before permission the browser lists them
+  // without ids or names, and the default and Windows' "communications"
+  // aliases repeat a real device, so neither is offered twice.
+  const choices = devices.filter((d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications");
 
   // The browser engine's progress, and its transcript lines as they land.
   const [engineState, setEngineState] = useState<EngineState | null>(null);
@@ -191,6 +254,7 @@ export default function LiveView() {
     return new MicRecorder(
       {
         onLevel: setLevel,
+        onError: setMicError,
         onChunk: (pcm, seconds) => {
           const id = sessionId.current;
           if (!id) return;
@@ -221,6 +285,7 @@ export default function LiveView() {
     return new MicRecorder(
       {
         onLevel: setLevel,
+        onError: setMicError,
         onChunk: (_pcm, seconds, samples) => {
           // Measured here, before the worker sees it, so the readouts stay
           // live while a slow device is busy inside a model call.
@@ -231,7 +296,7 @@ export default function LiveView() {
           const at = clockAt.current;
           clockAt.current += seconds;
           setHeard(clockAt.current);
-          if (shouldTranscribe(reading.voiced_fraction)) asr.push(samples, at, seconds);
+          if (shouldTranscribe(reading.voiced_fraction)) asr.push(samples, at, seconds, reading.voiced_fraction);
         },
       },
       3,
@@ -244,18 +309,21 @@ export default function LiveView() {
     setLines([]);
     setAcoustics(null);
     setHeard(0);
+    setMicInfo(null);
     try {
       const rec = browser ? startInBrowser() : await startOnServer();
       listening.current = true;
-      await rec.start();
+      setMicInfo(await rec.start({ deviceId, processing }));
       recorder.current = rec;
       setMic("on");
+      // Names and ids appear only once permission is granted.
+      void refreshDevices.current();
     } catch (err) {
       listening.current = false;
       setMic("off");
       setMicError(describe(err, "could not open the microphone"));
     }
-  }, [browser, startInBrowser, startOnServer]);
+  }, [browser, startInBrowser, startOnServer, deviceId, processing]);
 
   const stopMic = useCallback(async () => {
     setMic("stopping");
@@ -334,6 +402,48 @@ export default function LiveView() {
           {/* ---- microphone ---- */}
           <Reveal className={offline ? "instr instr--offline" : "instr"}>
             <Oscillo level={meter} state={offline ? "offline" : mic === "on" ? "on" : "idle"} />
+
+            {offline ? null : (
+              <div className="micset">
+                <label className="micset__pick">
+                  <span>Microphone</span>
+                  <select
+                    value={deviceId ?? ""}
+                    disabled={mic !== "off"}
+                    onChange={(e) => {
+                      const v = e.target.value || undefined;
+                      setDeviceId(v);
+                      if (v) localStorage.setItem(MIC_KEY, v);
+                      else localStorage.removeItem(MIC_KEY);
+                    }}
+                  >
+                    <option value="">System default</option>
+                    {choices.map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {inputLabel(d, i)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="micset__toggle">
+                  <input
+                    type="checkbox"
+                    checked={processing}
+                    disabled={mic !== "off"}
+                    onChange={(e) => {
+                      setProcessing(e.target.checked);
+                      localStorage.setItem(PROCESSING_KEY, e.target.checked ? "1" : "0");
+                    }}
+                  />
+                  <span>
+                    Voice processing <em>echo and noise reduction · off to capture this device&rsquo;s speakers</em>
+                  </span>
+                </label>
+                <p className="micset__state" aria-live="polite">
+                  {micState(micInfo, permission, choices.length)}
+                </p>
+              </div>
+            )}
 
             <div className="instr__bar">
               <button
@@ -518,6 +628,23 @@ export default function LiveView() {
   );
 }
 
+/** One line on the microphone: what is open, or what the visitor needs to know first. */
+function micState(info: MicInfo | null, permission: Permission, inputs: number): string {
+  if (info) {
+    const into =
+      info.graphRate === 16_000 ? "resampled to 16 kHz by the browser" : `${info.graphRate / 1000} kHz, resampled to 16 kHz here`;
+    const from = info.deviceRate ? `${info.deviceRate / 1000} kHz in, ` : "";
+    return `${info.label || "Microphone"} · ${from}${into} · processing ${info.processing ? "on" : "off"}, gain control off`;
+  }
+  if (permission === "denied") {
+    return "The microphone is blocked for this site. Allow it from the icon left of the address bar, then press Start.";
+  }
+  if (permission === "granted") {
+    return inputs ? `${inputs} input${inputs === 1 ? "" : "s"} on this device. Automatic gain stays off, so Level is the voice, not the browser's volume control.` : "Allowed. Using the system default input.";
+  }
+  return "Your browser asks for the microphone when you press Start. Device names appear once you allow it.";
+}
+
 function downloadText(state: EngineState | null): string {
   if (!state || !state.total) return "starting";
   const mb = (b: number) => Math.round(b / 2 ** 20);
@@ -557,12 +684,7 @@ function EngineCard({ state }: { state: EngineState }) {
 
 function describe(err: unknown, fallback: string): string {
   if (err instanceof ApiError) return `${err.message} (HTTP ${err.status})`;
-  if (err instanceof DOMException && err.name === "NotAllowedError") {
-    return "microphone permission was declined — allow it in the browser's site settings";
-  }
-  if (err instanceof DOMException && err.name === "NotFoundError") {
-    return "no microphone was found on this machine";
-  }
+  if (err instanceof DOMException) return micErrorMessage(err.name, err.message);
   return err instanceof Error ? err.message : fallback;
 }
 

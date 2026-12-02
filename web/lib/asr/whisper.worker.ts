@@ -14,6 +14,7 @@ import {
   BATCH_MAX_SECONDS,
   SAMPLE_RATE,
   cleanText,
+  isFiller,
   takeBatch,
   windows,
   type FromWorker,
@@ -112,7 +113,9 @@ async function drainOnce(): Promise<void> {
     const t0 = performance.now();
     try {
       const text = textOf(await pipe(batch.audio));
-      if (text) {
+      // Stock filler from mostly-quiet audio is Whisper filling silence,
+      // not someone speaking; it is dropped rather than shown as words.
+      if (text && !isFiller(text, batch.voiced)) {
         send({ type: "text", at: batch.at, seconds: batch.seconds, text, ms: Math.round(performance.now() - t0) });
       }
     } catch (err) {
@@ -161,7 +164,7 @@ scope.addEventListener("message", (event) => {
       load(msg);
       return;
     case "chunk":
-      queue.push({ audio: msg.audio, at: msg.at, seconds: msg.seconds });
+      queue.push({ audio: msg.audio, at: msg.at, seconds: msg.seconds, voiced: msg.voiced });
       schedule();
       return;
     case "flush":

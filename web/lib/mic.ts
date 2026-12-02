@@ -129,6 +129,88 @@ export class ChunkBuffer {
   }
 }
 
+/* ---- the real device ------------------------------------------------------ */
+
+export interface MicOptions {
+  /** One particular input; undefined is the system default. */
+  deviceId?: string;
+  /** The browser's echo cancellation and noise suppression. */
+  processing: boolean;
+}
+
+/**
+ * Track constraints for the recorder.
+ *
+ * Automatic gain is off whatever else is chosen. Chrome turns it on by
+ * default, and it rescales the signal second by second, so the Level
+ * readout would be measuring the browser's gain stage rather than the
+ * voice. Echo cancellation and noise suppression are the visitor's call:
+ * on, they keep a laptop fan and the speakers out of the transcript; off,
+ * the readouts see the signal as the microphone delivered it.
+ */
+export function micConstraints(opts: MicOptions): MediaTrackConstraints {
+  return {
+    channelCount: 1,
+    echoCancellation: opts.processing,
+    noiseSuppression: opts.processing,
+    autoGainControl: false,
+    ...(opts.deviceId ? { deviceId: { exact: opts.deviceId } } : {}),
+  };
+}
+
+export interface InputDevice {
+  deviceId: string;
+  label: string;
+}
+
+/** The saved input if it is still connected; otherwise the default. */
+export function chooseInput(devices: InputDevice[], saved: string | null): string | undefined {
+  return saved && devices.some((d) => d.deviceId === saved) ? saved : undefined;
+}
+
+/**
+ * A readable name for an input. Browsers blank the labels until the site
+ * has microphone permission, and Chrome appends a USB vendor:product pair
+ * that means nothing to a reader.
+ */
+export function inputLabel(d: InputDevice, index: number): string {
+  if (d.deviceId === "default" && !d.label) return "System default";
+  const label = d.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").trim();
+  return label || `Microphone ${index + 1}`;
+}
+
+/**
+ * What to tell a visitor when the microphone will not open, by the
+ * DOMException name getUserMedia rejects with. Each one says what to do,
+ * because "NotReadableError" is not something a person can act on.
+ */
+export function micErrorMessage(name: string, message: string): string {
+  switch (name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "microphone permission was declined — allow it in this site's settings (the icon left of the address), then press Start again";
+    case "NotFoundError":
+      return "no microphone was found on this device";
+    case "NotReadableError":
+    case "AbortError":
+      return "the microphone could not be opened — another app may be using it, or the system has blocked it";
+    case "OverconstrainedError":
+      return "the chosen microphone is no longer connected — pick another and try again";
+    default:
+      return message || "the microphone could not be opened";
+  }
+}
+
+/** What the recorder actually got, for the readout under the controls. */
+export interface MicInfo {
+  label: string;
+  /** The device's own rate, where the browser reports it. */
+  deviceRate?: number;
+  /** The rate the audio graph runs at; 16 kHz unless the browser declined. */
+  graphRate: number;
+  processing: boolean;
+}
+
 export interface RecorderHandlers {
   /** `samples` is the same chunk as float, for a reader that measures or
    *  transcribes it here rather than posting it. */
@@ -152,6 +234,7 @@ export class MicRecorder {
   private node: AudioWorkletNode | null = null;
   private buffer: ChunkBuffer | null = null;
   private stopped = true;
+  private info: MicInfo | null = null;
 
   private readonly handlers: RecorderHandlers;
   private readonly chunkSeconds: number;
@@ -165,23 +248,47 @@ export class MicRecorder {
     return !this.stopped;
   }
 
-  async start(): Promise<void> {
-    if (!this.stopped) return;
+  async start(opts: MicOptions = { processing: true }): Promise<MicInfo> {
+    if (!this.stopped && this.info) return this.info;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       throw new Error("this browser exposes no microphone API");
     }
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(opts) });
+    const track = this.stream.getAudioTracks()[0];
+    // Unplugged, or taken by another app: say so rather than going quiet.
+    track?.addEventListener("ended", () => {
+      if (!this.stopped) this.handlers.onError?.("the microphone stopped — it was unplugged or taken by another app");
     });
-    // Ask for the rate we want. Where the browser refuses, resampleTo16k
-    // covers the difference rather than sending the model the wrong rate.
-    this.ctx = new AudioContext({ sampleRate: TARGET_RATE });
-    await this.ctx.audioWorklet.addModule("/pcm-worklet.js");
+
+    // Ask for 16 kHz so the browser does the resampling. Older Safari
+    // refuses the option outright, and Firefox builds the context but then
+    // refuses to connect a microphone running at another rate to it. Either
+    // way the graph falls back to the native rate and resampleTo16k covers
+    // the difference, rather than the model getting the wrong rate.
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ sampleRate: TARGET_RATE });
+    } catch {
+      ctx = new AudioContext();
+    }
+    let source: MediaStreamAudioSourceNode;
+    try {
+      source = ctx.createMediaStreamSource(this.stream);
+    } catch {
+      await ctx.close();
+      ctx = new AudioContext();
+      source = ctx.createMediaStreamSource(this.stream);
+    }
+    this.ctx = ctx;
+    // iOS Safari starts a context made after an await suspended: the tap
+    // that started recording was spent on the permission prompt. Without
+    // this the worklet never runs and the page sits silent.
+    if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
+    await ctx.audioWorklet.addModule("/pcm-worklet.js");
 
     this.buffer = new ChunkBuffer(Math.round(TARGET_RATE * this.chunkSeconds));
-    const source = this.ctx.createMediaStreamSource(this.stream);
-    this.node = new AudioWorkletNode(this.ctx, "pcm-tap");
-    const rate = this.ctx.sampleRate;
+    this.node = new AudioWorkletNode(ctx, "pcm-tap");
+    const rate = ctx.sampleRate;
 
     this.node.port.onmessage = (event: MessageEvent<Float32Array>) => {
       if (this.stopped || !this.buffer) return;
@@ -197,6 +304,13 @@ export class MicRecorder {
     // speakers is a feedback loop. The worklet still runs, because it has an
     // input and posts messages rather than producing output.
     this.stopped = false;
+    this.info = {
+      label: track?.label ?? "",
+      deviceRate: track?.getSettings().sampleRate,
+      graphRate: rate,
+      processing: opts.processing,
+    };
+    return this.info;
   }
 
   /** Stop capture and flush the final partial chunk. */
@@ -215,5 +329,6 @@ export class MicRecorder {
     this.node = null;
     this.stream = null;
     this.buffer = null;
+    this.info = null;
   }
 }

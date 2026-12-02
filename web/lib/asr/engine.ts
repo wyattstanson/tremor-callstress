@@ -98,6 +98,8 @@ export interface Pending {
   /** Seconds from the start of the recording. */
   at: number;
   seconds: number;
+  /** Share of 25 ms frames above the -45 dBFS floor, from the acoustics. */
+  voiced: number;
 }
 
 /**
@@ -127,7 +129,9 @@ export function takeBatch(queue: Pending[], maxSeconds = BATCH_MAX_SECONDS): {
     audio.set(p.audio, at);
     at += p.audio.length;
   }
-  return { batch: { audio, at: parts[0]!.at, seconds }, rest: queue.slice(n) };
+  // The batch's voiced share, weighted by how long each part is.
+  const voiced = seconds > 0 ? parts.reduce((v, p) => v + p.voiced * p.seconds, 0) / seconds : 0;
+  return { batch: { audio, at: parts[0]!.at, seconds, voiced }, rest: queue.slice(n) };
 }
 
 /**
@@ -137,6 +141,35 @@ export function takeBatch(queue: Pending[], maxSeconds = BATCH_MAX_SECONDS): {
  */
 export function shouldTranscribe(voicedFraction: number, minVoiced = 0.08): boolean {
   return voicedFraction >= minVoiced;
+}
+
+/** What Whisper says to near-silence, normalised. Found on a real laptop
+ *  microphone: a quiet room came back as "you", twice. */
+const FILLERS = new Set([
+  "you",
+  "thank you",
+  "thanks",
+  "thank you for watching",
+  "thanks for watching",
+  "bye",
+  "so",
+  "okay",
+]);
+
+/**
+ * Whether a model output is filler rather than speech: one of Whisper's
+ * stock phrases, from audio that was mostly below the floor. The same
+ * words from audio that was mostly voiced are kept, because then someone
+ * probably said them.
+ */
+export function isFiller(text: string, voiced: number, maxVoiced = 0.3): boolean {
+  if (voiced >= maxVoiced) return false;
+  const bare = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s']/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return bare === "" || FILLERS.has(bare);
 }
 
 /* ---- whole recordings ---------------------------------------------------- */
@@ -193,7 +226,7 @@ export function hex(buffer: ArrayBuffer): string {
 
 export type ToWorker =
   | { type: "load"; model: ModelSpec; wasm: { mjs: string; wasm: string } }
-  | { type: "chunk"; audio: Float32Array; at: number; seconds: number }
+  | { type: "chunk"; audio: Float32Array; at: number; seconds: number; voiced: number }
   | { type: "flush" }
   | { type: "file"; id: number; audio: Float32Array };
 

@@ -9,6 +9,7 @@ import {
   cleanText,
   countWords,
   hex,
+  isFiller,
   mixdown,
   ortPaths,
   pickModel,
@@ -60,10 +61,29 @@ test("the runtime loads from this site, asyncify unless old Safari without WebGP
   assert.equal(ortPaths("/ort/", SAFARI_18, "Apple Computer, Inc.", true).wasm, "/ort/ort-wasm-simd-threaded.asyncify.wasm");
 });
 
-const chunk = (at: number, seconds = 3, fill = at): Pending => ({
+const chunk = (at: number, seconds = 3, fill = at, voiced = 0.6): Pending => ({
   audio: new Float32Array(Math.round(seconds * 10)).fill(fill),
   at,
   seconds,
+  voiced,
+});
+
+test("a batch's voiced share is weighted by how long each part is", () => {
+  const { batch } = takeBatch([chunk(0, 3, 0, 0.9), chunk(3, 6, 3, 0.0)]);
+  assert.ok(Math.abs(batch!.voiced - 0.3) < 1e-9, `got ${batch!.voiced}`);
+});
+
+test("Whisper's stock filler from a quiet room is dropped", () => {
+  assert.equal(isFiller("you", 0.05), true, "seen on a real laptop microphone");
+  assert.equal(isFiller(" Thank you. ", 0.1), true);
+  assert.equal(isFiller("Thanks for watching!", 0.2), true);
+  assert.equal(isFiller("", 0.1), true, "nothing at all is not speech either");
+});
+
+test("the same words from voiced audio are kept, and real speech is never filler", () => {
+  assert.equal(isFiller("Thank you.", 0.7), false, "someone probably said it");
+  assert.equal(isFiller("Revenue grew eleven percent", 0.05), false);
+  assert.equal(isFiller("you know, margins held", 0.05), false, "only a whole-output match counts");
 });
 
 test("a device that keeps up sends one chunk at a time", () => {
