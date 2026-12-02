@@ -7,6 +7,7 @@ import {
   arcPath,
   channelName,
   chartStats,
+  fitBox,
   heat,
   indicesOf,
   issuerName,
@@ -130,4 +131,12 @@ test("labels: issuers, timing codes and channel names", () => {
   assert.equal(timingCode("after_close"), "AMC");
   assert.equal(timingCode("during_market"), "DURING MARKET");
   assert.equal(channelName("ch_linguistic"), "Linguistic");
+});
+
+test("a chart draws at its box's own width, so text keeps its real size", () => {
+  assert.deepEqual(fitBox(860, 300, 0.62), { w: 860, h: 300 }, "desktop: capped at the max height");
+  assert.deepEqual(fitBox(358, 300, 0.62), { w: 358, h: 222 }, "phone: height follows width");
+  assert.deepEqual(fitBox(250, 300, 0.62), { w: 300, h: 200 }, "never narrower than the floor");
+  assert.deepEqual(fitBox(Number.NaN, 300, 0.62), { w: 300, h: 200 }, "unmeasured box gets the minimum");
+  assert.deepEqual(fitBox(359.6, 320, 0.56, 300, 230), { w: 360, h: 230 });
 });

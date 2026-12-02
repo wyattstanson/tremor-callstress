@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { CallRow, WindowResult } from "@/lib/api";
 import { callLabel } from "@/lib/panel";
 import { linear, symmetricDomain, ticks } from "@/lib/plot";
-import { WINDOWS, signed, signedPct, type WindowKey } from "@/lib/launchpad";
+import { WINDOWS, fitBox, signed, signedPct, type WindowKey } from "@/lib/launchpad";
+import { useWidth } from "@/components/launchpad/useWidth";
 
 interface Props {
   rows: CallRow[];
@@ -14,8 +15,6 @@ interface Props {
   onPick: (callId: string) => void;
 }
 
-const W = 560;
-const H = 300;
 const M = { l: 46, r: 14, t: 14, b: 32 };
 
 /**
@@ -31,6 +30,9 @@ const M = { l: 46, r: 14, t: 14, b: 32 };
  */
 export default function Scatter({ rows, win, result, active, onPick }: Props) {
   const [hover, setHover] = useState<string | null>(null);
+  // Drawn at the window's own width so the axis text is 10px on a phone too.
+  const [boxRef, boxW] = useWidth<HTMLElement>(560);
+  const { w: W, h: H } = fitBox(boxW, 320, 0.56, 300, 240);
   const spec = WINDOWS.find((w) => w.key === win)!;
   const pts = rows
     .map((r) => ({ r, v: r.returns[win] ?? null }))
@@ -48,7 +50,7 @@ export default function Scatter({ rows, win, result, active, onPick }: Props) {
   const fl = focus ? callLabel(focus.call_id) : null;
 
   return (
-    <figure className="sc">
+    <figure className="sc" ref={boxRef}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
@@ -99,7 +101,7 @@ export default function Scatter({ rows, win, result, active, onPick }: Props) {
               onMouseLeave={() => setHover(null)}
               onClick={() => onPick(r.call_id)}
             >
-              <circle cx={x(r.composite)} cy={y(v)} r={10} className="sc__hit" />
+              <circle cx={x(r.composite)} cy={y(v)} r={12} className="sc__hit" />
               <circle cx={x(r.composite)} cy={y(v)} r={on ? 6 : 4.5} className="sc__dot" />
             </g>
           );

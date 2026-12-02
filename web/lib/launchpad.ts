@@ -114,6 +114,28 @@ export function stamp(t: string): string {
   return y && m && d ? `${m}/${d}/${y.slice(2)}` : t;
 }
 
+/* ---- chart sizing ------------------------------------------------------- */
+
+/**
+ * The drawing size for a chart in a box `width` pixels wide.
+ *
+ * The width is the box's own, so one viewBox unit is one pixel and text
+ * draws at its stated size. The height follows the width at `ratio`,
+ * between a floor that keeps a phone chart readable and the caller's
+ * maximum. A box not yet measured (0, NaN) gets the minimum width.
+ */
+export function fitBox(
+  width: number,
+  maxHeight: number,
+  ratio: number,
+  minWidth = 300,
+  minHeight = 200,
+): { w: number; h: number } {
+  const w = Math.max(minWidth, Number.isFinite(width) ? Math.round(width) : 0);
+  const h = Math.round(Math.min(maxHeight, Math.max(minHeight, w * ratio)));
+  return { w, h };
+}
+
 /* ---- clocks ------------------------------------------------------------- */
 
 export interface ZoneTime {

@@ -291,24 +291,47 @@ export default function MarketView({ panel }: { panel: Panel }) {
     if (cmd.fn) callUp(cmd.fn);
   };
 
-  const cancel = () => {
+  const cancel = (focus = true) => {
     setLine("");
     setHelp(false);
-    input.current?.focus();
+    if (focus) input.current?.focus();
+  };
+
+  /* ---- the function keys ---------------------------------------------
+     Each key on the bar is also a button, because a phone has no F1 and
+     no arrow keys: without these, help, the range switch and stepping
+     through calls were keyboard-only. A key pressed from the bar brings
+     the chart into view, since that is where its effect shows. */
+  const showChart = () =>
+    document.getElementById("lp-gp")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  const toggleHelp = (scroll: boolean) => {
+    if (!help && scroll) showChart();
+    setHelp(!help);
+  };
+  const toggleRange = (scroll: boolean) => {
+    if (scroll) showChart();
+    setTab((t) => (t === "1D" ? "EVENT" : "1D"));
+  };
+  const step = (delta: number) => setIndex((i) => wrapIndex(i + delta, securities.length));
+  const go = () => {
+    // With a line typed, GO runs it. With none, there is nothing to run, so
+    // it takes the user to the command line instead (and a phone's keyboard).
+    if (line.trim()) input.current?.form?.requestSubmit();
+    else input.current?.focus();
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setIndex((i) => wrapIndex(i + (event.key === "ArrowDown" ? 1 : -1), securities.length));
+      step(event.key === "ArrowDown" ? 1 : -1);
     }
     if (event.key === "F1") {
       event.preventDefault();
-      setHelp((h) => !h);
+      toggleHelp(false);
     }
     if (event.key === "F2") {
       event.preventDefault();
-      setTab((t) => (t === "1D" ? "EVENT" : "1D"));
+      toggleRange(false);
     }
     if (event.key === "Escape") cancel();
   };
@@ -349,7 +372,7 @@ export default function MarketView({ panel }: { panel: Panel }) {
           <button type="submit" className="lp-key lp-key--go">
             GO
           </button>
-          <button type="button" className="lp-key lp-key--cancel" onClick={cancel}>
+          <button type="button" className="lp-key lp-key--cancel" onClick={() => cancel()}>
             Cancel
           </button>
           <CmdClock />
@@ -556,24 +579,26 @@ export default function MarketView({ panel }: { panel: Panel }) {
 
         {/* ---- function keys ---- */}
         <footer className="lp-foot">
-          <span className="lp-foot__keys">
-            <span>
+          <div className="lp-foot__keys" role="group" aria-label="Function keys">
+            <button type="button" aria-pressed={help} onClick={() => toggleHelp(true)}>
               <kbd>F1</kbd> Help
-            </span>
-            <span>
-              <kbd>F2</kbd> Range
-            </span>
-            <span>
+            </button>
+            <button type="button" onClick={() => toggleRange(true)}>
+              <kbd>F2</kbd> {tab === "EVENT" ? "Intraday" : "Event"}
+            </button>
+            <button type="button" aria-label="Previous call" onClick={() => step(-1)}>
               <kbd>↑</kbd>
+            </button>
+            <button type="button" aria-label="Next call" onClick={() => step(1)}>
               <kbd>↓</kbd> Select
-            </span>
-            <span>
+            </button>
+            <button type="button" onClick={go}>
               <kbd className="k-go">Enter</kbd> Go
-            </span>
-            <span>
+            </button>
+            <button type="button" onClick={() => cancel(false)}>
               <kbd className="k-cancel">Esc</kbd> Cancel
-            </span>
-          </span>
+            </button>
+          </div>
           <nav className="lp-foot__pages" aria-label="Workspace screens">
             <a href="#lp-screen-1" onClick={(e) => jump(e, "lp-screen-1", reduce)}>
               <span>1)</span> Market

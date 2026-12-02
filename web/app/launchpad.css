@@ -701,8 +701,24 @@ button.lp-key:active { transform: translateY(1px); }
   color: var(--lp-grey);
   font-size: 10.5px;
 }
-.lp-foot__keys { display: flex; flex-wrap: wrap; gap: 14px; }
-.lp-foot__keys > span { display: inline-flex; align-items: center; gap: 4px; }
+.lp-foot__keys { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+/* Each key on the bar is a button: a phone has no F1 or arrow keys. */
+.lp-foot__keys > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  color: var(--lp-grey);
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.lp-foot__keys > button:hover { background: #1c1c1c; color: #fff; }
+.lp-foot__keys > button:active kbd { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.5); }
+.lp-foot__keys > button[aria-pressed="true"] { color: var(--lp-amber); }
 .lp-foot kbd {
   padding: 2px 5px;
   border-radius: 3px;
@@ -765,8 +781,9 @@ button.lp-key:active { transform: translateY(1px); }
 @media (max-width: 640px) {
   .lp-cmd { flex-wrap: wrap; }
   .lp-cmd__in { order: 9; flex-basis: 100%; }
-  .lp-cmd__date { display: none; }
-  .lp-cmd__clock { margin-left: auto; }
+  /* The date stacks over the time rather than disappearing. */
+  .lp-cmd__clock { flex-direction: column; align-items: flex-end; gap: 0; margin-left: auto; line-height: 1.15; }
+  .lp-cmd__date { font-size: 9.5px; }
   .clk__t { font-size: 19px; }
   .iss { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .qm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -779,6 +796,24 @@ button.lp-key:active { transform: translateY(1px); }
 
 @media (max-width: 480px) {
   .qm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Three clocks to a row ran each weekday into the next time. */
+  .clk { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 6px; }
+  .clk__i { border-right: 0 !important; }
+  .clk__t { font-size: 21px; }
+}
+
+/* Touch screens: every row and option a finger has to hit is at least
+   28px tall, past the 24px minimum, instead of the 18-20px a mouse
+   is happy with. */
+@media (pointer: coarse) {
+  .heat__pick, .heat__s, .heat__c { padding-block: 6px; }
+  .evt__r { padding-block: 7px; }
+  .lpo__b { padding: 7px 10px; }
+  .lp-foot__keys > button { padding: 7px 8px; }
+  .lp-foot__pages a { padding: 7px 10px; }
+  .lp-key { height: 30px; }
+  .lp-key--sector { height: 22px; }
+  .lp-cmd__in { height: 34px; font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

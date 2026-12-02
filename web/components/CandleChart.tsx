@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useWidth } from "@/components/launchpad/useWidth";
+import { fitBox } from "@/lib/launchpad";
 import {
   formatVolume,
   indexAt,
@@ -24,7 +26,8 @@ interface Props {
   label?: string;
 }
 
-const W = 980;
+/** Width drawn before the box is measured: the desktop chart window. */
+const W_DEFAULT = 980;
 const M = { top: 14, right: 64, bottom: 22, left: 8 };
 const VOL_SHARE = 0.22;
 
@@ -54,9 +57,13 @@ export default function CandleChart({
   eventDay = null,
   previousClose = null,
   live = false,
-  height = 340,
+  height: maxHeight = 340,
   label,
 }: Props) {
+  // Drawn at the box's own width, so axis text stays 10px on a phone
+  // instead of shrinking with a fixed desktop viewBox.
+  const [boxRef, boxW] = useWidth<HTMLElement>(W_DEFAULT);
+  const { w: W, h: height } = fitBox(boxW, maxHeight, 0.62);
   const innerW = W - M.left - M.right;
   const bandH = Math.round((height - M.top - M.bottom) * VOL_SHARE);
   const priceH = height - M.top - M.bottom - bandH - 10;
@@ -96,7 +103,7 @@ export default function CandleChart({
   const volTop = M.top + priceH + 10;
 
   return (
-    <figure className="ccx" style={{ margin: 0 }}>
+    <figure className="ccx" style={{ margin: 0 }} ref={boxRef}>
       <svg
         viewBox={`0 0 ${W} ${height}`}
         width="100%"
