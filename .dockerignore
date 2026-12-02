@@ -31,3 +31,6 @@ out/
 *.log
 venv/
 .venv/
+
+# Generated at build by scripts/vendor-ort.mjs.
+web/public/ort/

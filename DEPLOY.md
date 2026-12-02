@@ -4,6 +4,15 @@ The container serves the study, the calls, the market terminal and the stack
 probe. It does not transcribe. That is the whole shape of it, and the rest of
 this file is why and how.
 
+The Live page still transcribes, in the visitor's browser instead
+(`web/lib/asr/`): Whisper `base.en`, or `tiny.en` on a phone, on WebAssembly
+in a worker. The weights (about 73 MB or 39 MB) download once from Hugging
+Face and stay cached; the ONNX runtime is served from `/ort/`, copied out of
+`node_modules` at build by `web/scripts/vendor-ort.mjs`. No audio reaches
+this server. Measured before choosing this: the free instance has 0.1 CPU,
+where `base` would need about ten seconds per three-second chunk and the
+study's `small` about thirty, inside 512 MB the API already uses a quarter of.
+
 ## What goes up, and what does not
 
 | Route | Hosted | Why |

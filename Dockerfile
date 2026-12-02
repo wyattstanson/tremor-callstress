@@ -25,11 +25,18 @@ WORKDIR /build
 # package files first: this layer is cached until a dependency changes,
 # which is far less often than the source does.
 COPY web/package.json web/package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+# No install scripts. The export needs none (Next's compiler ships as
+# prebuilt optional packages), and transformers.js depends on
+# onnxruntime-node, whose postinstall can fetch binaries from NuGet for a
+# Node runtime this image never runs. Skipping them keeps the build offline
+# after the registry, and keeps a dependency's script out of it.
+RUN npm ci --no-audit --no-fund --ignore-scripts
 
 COPY web/ ./
 # TREMOR_EXPORT drops the rewrite (unsupported in an export, and unnecessary
-# when FastAPI serves both) and writes static files to out/.
+# when FastAPI serves both) and writes static files to out/. The prebuild
+# step copies the ONNX runtime the Live page's in-browser Whisper loads into
+# public/ort/, so the page never pulls that code from a CDN.
 ENV TREMOR_EXPORT=1
 RUN npm run build && test -f out/index.html
 

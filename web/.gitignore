@@ -2,3 +2,5 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+# Copied from node_modules by scripts/vendor-ort.mjs on every build.
+public/ort/

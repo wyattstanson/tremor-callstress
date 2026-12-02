@@ -4,13 +4,16 @@
   "private": true,
   "description": "Tremor platform UI. Talks to the FastAPI service in platform_api/.",
   "scripts": {
+    "predev": "node scripts/vendor-ort.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/vendor-ort.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"lib/**/*.test.ts\""
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "motion": "14.14.0",
     "next": "16.4.6",
     "react": "19.3.1",

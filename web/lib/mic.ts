@@ -130,7 +130,9 @@ export class ChunkBuffer {
 }
 
 export interface RecorderHandlers {
-  onChunk: (pcm: ArrayBuffer, seconds: number) => void;
+  /** `samples` is the same chunk as float, for a reader that measures or
+   *  transcribes it here rather than posting it. */
+  onChunk: (pcm: ArrayBuffer, seconds: number, samples: Float32Array) => void;
   onLevel?: (dbfs: number) => void;
   onError?: (message: string) => void;
 }
@@ -187,7 +189,7 @@ export class MicRecorder {
       this.handlers.onLevel?.(peakDbfs(frame));
       this.buffer.push(frame);
       for (const chunk of this.buffer.take()) {
-        this.handlers.onChunk(floatToPcm16(chunk), chunk.length / TARGET_RATE);
+        this.handlers.onChunk(floatToPcm16(chunk), chunk.length / TARGET_RATE, chunk);
       }
     };
     source.connect(this.node);
@@ -203,7 +205,7 @@ export class MicRecorder {
     this.stopped = true;
     const tail = this.buffer?.drain();
     if (tail && tail.length > TARGET_RATE / 4) {
-      this.handlers.onChunk(floatToPcm16(tail), tail.length / TARGET_RATE);
+      this.handlers.onChunk(floatToPcm16(tail), tail.length / TARGET_RATE, tail);
     }
     this.node?.port.close();
     this.node?.disconnect();

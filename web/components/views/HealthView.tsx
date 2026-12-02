@@ -128,8 +128,9 @@ export default function HealthView() {
               <p className="probe__note">
                 The transcription and acoustic models are not installed here, because the routes
                 that load them are disabled: an open Whisper endpoint spends the host&rsquo;s CPU on
-                anyone who asks. Every score shown elsewhere in this platform was computed before
-                this container existed, by the full stack, and shipped here as data.
+                anyone who asks. The Live page transcribes in your browser instead, on your own
+                device. Every score shown elsewhere in this platform was computed before this
+                container existed, by the full stack, and shipped here as data.
               </p>
             </Reveal>
           ) : null}

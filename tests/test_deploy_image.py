@@ -125,3 +125,11 @@ class TestTheDockerfile:
 
     def test_the_source_is_importable_without_being_installed(self):
         assert re.search(r"^ENV PYTHONPATH=/app$", DOCKERFILE.read_text("utf-8"), re.M)
+
+    def test_the_web_stage_runs_no_install_scripts(self):
+        """transformers.js pulls in onnxruntime-node, whose postinstall can
+        download binaries; the static export needs no install script at all."""
+        installs = [run for run in run_instructions() if run.startswith("npm ci")]
+        assert installs, "the web stage should install with npm ci"
+        for run in installs:
+            assert "--ignore-scripts" in shlex.split(run), f"RUN {run} runs package install scripts"

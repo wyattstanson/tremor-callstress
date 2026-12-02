@@ -33,3 +33,6 @@
 - pip install ".[public]" also installs base deps (extras add, never replace); Dockerfile uses public_requirements.py.
 - whileInView on a word inside an overflow:hidden mask never fires (fully clipped); Title.tsx observes the heading.
 - object-position can't reframe a photo on a plate wider than it; PageHead frames by zoom + transform-origin.
+- A worker's navigator has no vendor, so transformers.js misreads Safari there; lib/asr/engine.ts ortPaths runs on main.
+- Turbopack copies a new Worker(new URL('x.ts')) source into out/; tsconfig must exclude out/ or tsc fails on it.
+- Bash heredocs here eat backslashes (regex escapes turn into letters); write such files with Write/Edit, not cat <<EOF.
