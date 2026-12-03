@@ -8,9 +8,11 @@ import {
   channelName,
   chartStats,
   fitBox,
+  fitsOneLine,
   heat,
   indicesOf,
   issuerName,
+  monoWidth,
   rings,
   signed,
   signedPct,
@@ -139,4 +141,14 @@ test("a chart draws at its box's own width, so text keeps its real size", () => 
   assert.deepEqual(fitBox(250, 300, 0.62), { w: 300, h: 200 }, "never narrower than the floor");
   assert.deepEqual(fitBox(Number.NaN, 300, 0.62), { w: 300, h: 200 }, "unmeasured box gets the minimum");
   assert.deepEqual(fitBox(359.6, 320, 0.56, 300, 230), { w: 360, h: 230 });
+});
+
+test("the scatter's caption and its statistics share a line only where both fit", () => {
+  assert.equal(monoWidth("ρ −0.037", 10), 8 * 10 * 0.62, "counted by character, so ρ and − are one glyph each");
+  const title = "Days 0–1 abnormal return";
+  const stat = "ρ −0.037 · perm p 0.55 · n 32";
+  // The plot's inner width at a 560px desktop window and a 350px phone one.
+  assert.equal(fitsOneLine(title, 10.5, stat, 11, 560 - 74), true);
+  assert.equal(fitsOneLine(title, 10.5, stat, 11, 350 - 74), false, "seen overlapping on a phone");
+  assert.equal(fitsOneLine(title, 10.5, "", 11, 350 - 74), true, "no readout, nothing to collide with");
 });

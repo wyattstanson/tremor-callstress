@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { CallRow, WindowResult } from "@/lib/api";
 import { callLabel } from "@/lib/panel";
 import { linear, symmetricDomain, ticks } from "@/lib/plot";
-import { WINDOWS, fitBox, signed, signedPct, type WindowKey } from "@/lib/launchpad";
+import { WINDOWS, fitBox, fitsOneLine, signed, signedPct, type WindowKey } from "@/lib/launchpad";
 import { useWidth } from "@/components/launchpad/useWidth";
 
 interface Props {
@@ -49,6 +49,13 @@ export default function Scatter({ rows, win, result, active, onPick }: Props) {
   const fv = focus ? (focus.returns[win] ?? null) : null;
   const fl = focus ? callLabel(focus.call_id) : null;
 
+  const title = `${spec.long} abnormal return`;
+  const stat = result
+    ? `ρ ${signed(result.spearman_rho, 3)} · perm p ${result.permutation_p.toFixed(2)} · n ${result.n}`
+    : "";
+  // Font sizes as in launchpad.css (.sc__title 10.5px, .sc__stat 11px).
+  const statOnLine = fitsOneLine(title, 10.5, stat, 11, W - M.l - M.r - 14);
+
   return (
     <figure className="sc" ref={boxRef}>
       <svg
@@ -81,14 +88,18 @@ export default function Scatter({ rows, win, result, active, onPick }: Props) {
           Vocal stress, z →
         </text>
         <text x={M.l + 6} y={M.t + 12} className="sc__title">
-          {spec.long} abnormal return
+          {title}
         </text>
-        {result ? (
-          <g transform={`translate(${W - M.r - 8}, ${M.t + 12})`}>
-            <text textAnchor="end" className="sc__stat">
-              ρ {signed(result.spearman_rho, 3)} · perm p {result.permutation_p.toFixed(2)} · n {result.n}
-            </text>
-          </g>
+        {stat ? (
+          // Beside the caption where both fit; under it on a phone.
+          <text
+            x={statOnLine ? W - M.r - 8 : M.l + 6}
+            y={statOnLine ? M.t + 12 : M.t + 27}
+            textAnchor={statOnLine ? "end" : "start"}
+            className="sc__stat"
+          >
+            {stat}
+          </text>
         ) : null}
 
         {pts.map(({ r, v }) => {

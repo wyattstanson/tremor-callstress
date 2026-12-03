@@ -136,6 +136,21 @@ export function fitBox(
   return { w, h };
 }
 
+/** Width of a line of monospace text: every glyph is 0.62 em, a shade over
+ *  the 0.6 most mono faces use, so an estimate never comes up short. */
+export function monoWidth(text: string, px: number): number {
+  return [...text].length * px * 0.62;
+}
+
+/**
+ * Whether a left-aligned caption and a right-aligned readout share one line
+ * across `space` pixels, with `gap` between them. A phone-width chart
+ * cannot fit both, and the readout drops to its own line instead.
+ */
+export function fitsOneLine(left: string, leftPx: number, right: string, rightPx: number, space: number, gap = 16): boolean {
+  return monoWidth(left, leftPx) + gap + monoWidth(right, rightPx) <= space;
+}
+
 /* ---- clocks ------------------------------------------------------------- */
 
 export interface ZoneTime {
